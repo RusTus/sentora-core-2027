@@ -552,6 +552,9 @@ the node (https://<node>/, `sentora-elk-node kibana-from` limits who reaches it)
 
 ## Recent releases (newest first; every change is in CHANGELOG.md)
 
+- **Released 2027.107 (2026-11-28, ordinary; 3 of the owner's second ten):** the vhost backup clean-up below; Payment
+  Plans 114 on Windows (Windows test: a Users-group client with a site switched off and on, Allow Disabled off for the
+  check: with it on, the default on every system, a switched-off client's sites stay up).
 - **Apache vhost backup clean-up (2026-11-28, found from the owner's post-install check):** it purged every file older
   than apache_purge_date in /var/sentora/backups/ (shared with update rollbacks, restore snapshots, Docker Hosting's
   docker-apps); now only VHOST_BACKUP_<number> files that are real files.
