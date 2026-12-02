@@ -552,6 +552,7 @@ the node (https://<node>/, `sentora-elk-node kibana-from` limits who reaches it)
 
 ## Recent releases (newest first; every change is in CHANGELOG.md)
 
+- **Released 2027.108 (2026-12-02, ordinary; 4 of the owner's second ten):** the installers' command path below.
 - **Installers' command path (2026-12-02, the owner's Debian 13 VM on a Synology NAS):** started from plain `su`, the
   installer did not find useradd (no /usr/sbin in the path): no sentora or vmail user, zsudo not set up, Dovecot refused
   first_valid_uid. Every installer and patch script now exports PATH with the sbin folders first; install-test.sh starts
