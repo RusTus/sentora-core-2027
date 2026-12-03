@@ -16,6 +16,7 @@
  *   files\hostdata\...               every account's folder, websites and their own dated backups (the latest copy;
  *                                    links and junctions are not followed)
  *   files\mail\...                   the mailboxes, when switched on (Stalwart stops for the copy, then starts again)
+ *   files\docker-apps\...            Docker Hosting's app backups (backups\docker-apps), when there are any
  * The oldest nights beyond "Nights kept" are removed.
  *
  * @package Sentora
@@ -241,6 +242,10 @@ $robo = function ($from, $to) use (&$problems) {
 };
 ob_state(array('step' => 'Websites and their backups', 'progress_pct' => 40));
 $robo($root . '\\hostdata', $base . '\\files\\hostdata');
+// (and the Docker Hosting add-on's app backups, fetched from its nodes, when it keeps any here)
+if (is_dir($root . '\\backups\\docker-apps')) {
+    $robo($root . '\\backups\\docker-apps', $base . '\\files\\docker-apps');
+}
 
 // 4. the mailboxes: Stalwart stops for the copy (its store is not copied while it writes), then starts again
 if ($o['offsite_mail'] === 'true' && is_dir($root . '\\data\\mail')) {
