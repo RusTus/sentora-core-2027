@@ -23,6 +23,12 @@ echo fs_filehandler::NewLine() . "START SOGo settings." . fs_filehandler::NewLin
 SentoraApplySOGoSettings();
 SentoraSOGoPasswordView();
 echo "END SOGo settings." . fs_filehandler::NewLine();
+// Sentora's own SOGo build (AlmaLinux, Rocky, RHEL, Fedora): an Update asked for in Mail Config, and
+// once a day a check against the release's build (a notice for the administrators when it is newer)
+$sogoOut = sys_sogobundle::DaemonRun();
+if ($sogoOut !== '') {
+    echo "START SOGo updates" . fs_filehandler::NewLine() . trim($sogoOut) . fs_filehandler::NewLine() . "END SOGo updates" . fs_filehandler::NewLine();
+}
 SentoraPostfixMapTypes();
 SentoraGlobalSieve();
 

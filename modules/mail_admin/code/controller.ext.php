@@ -225,7 +225,56 @@ class module_controller extends ctrl_module
         $boxes = (int) $zdbh->query("SELECT COUNT(*) FROM x_mailboxes WHERE mb_deleted_ts IS NULL")->fetchColumn();
         return '<ul class="ma-svc">' . $out . '</ul><p class="ma-sub">' . ($boxes === 1 ? htmlspecialchars(ui_language::translate('1 mailbox on the server.'), ENT_QUOTES, 'UTF-8')
                 : str_replace('%d', (string) $boxes, htmlspecialchars(ui_language::translate('%d mailboxes on the server.'), ENT_QUOTES, 'UTF-8')))
-            . (($win || is_file(sys_platform::Get('sogo_bin'))) ? '' : ' ' . htmlspecialchars(ui_language::translate('SOGo is not installed: its settings apply when it is.'), ENT_QUOTES, 'UTF-8')) . '</p>';
+            . (($win || is_file(sys_platform::Get('sogo_bin'))) ? '' : ' ' . htmlspecialchars(ui_language::translate('SOGo is not installed: its settings apply when it is.'), ENT_QUOTES, 'UTF-8')) . '</p>'
+            . self::SogoBuild();
+    }
+
+    /**
+     * Sentora's own SOGo build (AlmaLinux, Rocky, RHEL, Fedora): which one runs, and the Update button
+     * when the release has another (sys_sogobundle). Nothing where SOGo comes from the system's packages.
+     *
+     * @return string The HTML.
+     */
+    static function SogoBuild()
+    {
+        if (sys_sogobundle::Prefix() === '') {
+            return '';
+        }
+        $h = function ($t) { return htmlspecialchars(ui_language::translate($t), ENT_QUOTES, 'UTF-8'); };
+        $mine = sys_sogobundle::Installed();
+        $state = sys_sogobundle::State();
+        $out = '<div class="ma-build"><h5>' . $h('SOGo build') . '</h5><p>SOGo ' . htmlspecialchars($mine['version'] !== '' ? $mine['version'] : '?', ENT_QUOTES, 'UTF-8')
+            . ($mine['built'] !== '' ? ' <span>' . str_replace('%s', htmlspecialchars(substr($mine['built'], 0, 10), ENT_QUOTES, 'UTF-8'), $h('built %s')) . '</span>' : '') . '</p>';
+        $r = sys_sogobundle::Result();
+        if (sys_sogobundle::Pending()) {
+            $out .= '<p class="ma-note">' . $h('The daemon updates SOGo within 5 minutes.') . '</p>';
+        } elseif (($state['state'] ?? '') === 'ready') {
+            $out .= '<p class="ma-note">' . $h('A new build is on the release: it usually carries SOGo\'s security fixes. Settings and mail are kept; webmail and phones pause for a few seconds.') . '</p>'
+                . '<form method="post" action="./?module=mail_admin&amp;action=UpdateSogo">' . runtime_csfr::Token()
+                . '<button type="submit" class="btn btn-primary btn-sm">' . $h('Update SOGo') . '</button></form>';
+        } elseif (($state['state'] ?? '') === 'current') {
+            $out .= '<p class="ma-note ok">' . $h('The newest build.') . '</p>';
+        } elseif (!empty($state['error'])) {
+            $out .= '<p class="ma-note">' . $h('Not checked yet: the release could not be read (the daemon tries again within an hour).') . '</p>';
+        }
+        if ($r !== null && (int) ($r['time'] ?? 0) > time() - 7 * 86400) {
+            // (the command's own last line: "Updated: SOGo ..." or why it did not)
+            $out .= '<p class="ma-note' . (!empty($r['ok']) ? ' ok' : ' bad') . '">' . (!empty($r['ok']) ? '' : $h('The last update did not work:') . ' ')
+                . htmlspecialchars((string) ($r['text'] ?? ''), ENT_QUOTES, 'UTF-8') . '</p>';
+        }
+        return $out . '</div>';
+    }
+
+    /**
+     * Ask the daemon to install the release's SOGo build (the Update SOGo button).
+     *
+     * @return void
+     */
+    static function doUpdateSogo()
+    {
+        runtime_csfr::Protect();
+        self::$result = ui_sysmessage::shout(ui_language::translate(sys_sogobundle::Request()
+            ? 'The daemon updates SOGo within 5 minutes.' : 'There is no SOGo update ready.'), sys_sogobundle::Pending() ? 'zannounceok' : 'zannounceerror');
     }
 
 }

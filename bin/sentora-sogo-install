@@ -1,0 +1,150 @@
+#!/bin/bash
+#
+# sentora-sogo-install: update SOGo (webmail, calendars, contacts, ActiveSync) on AlmaLinux, Rocky,
+# RHEL and Fedora, where Sentora builds SOGo itself into /opt/sentora-sogo (Debian and Ubuntu get SOGo
+# from the system's packages, which the daily security updates keep current).
+# Only SOGo's program folder is replaced: its settings (/etc/sogo), its database and the mail are
+# never touched. The old build is kept until the new one answers, and comes back if it does not.
+#
+#   sentora-sogo-install              show this server's build and the release's, and ask before updating
+#   sentora-sogo-install --yes        update without asking (the panel's Update button runs this)
+#   sentora-sogo-install --check      only compare (exit 0: current, 10: an update is ready, 1: could not tell)
+#   sentora-sogo-install <file> ...   from a bundle file instead of the GitHub release
+#
+# The bundle (sentora-sogo-alma10-amd64.tar.gz, on Fedora sentora-sogo-fedora45-amd64.tar.gz) comes from the
+# "current" release of RusTus/sentora-installers-2027 (TAG=<tag> in the environment for another) and is
+# checked against the SHA-256 GitHub lists for it.
+set -euo pipefail
+
+FILE=""
+YES=0
+CHECK=0
+for a in "$@"; do
+    case "$a" in
+        --yes|-y) YES=1 ;;
+        --check) CHECK=1 ;;
+        -h|--help) sed -n '2,/^set -euo/p' "$0" | grep '^#' | sed 's/^# \{0,1\}//'; exit 0 ;;
+        -*) sed -n '2,/^set -euo/p' "$0" | grep '^#' | sed 's/^# \{0,1\}//'; exit 2 ;;
+        *) FILE="$a" ;;
+    esac
+done
+REPO="RusTus/sentora-installers-2027"
+TAG="${TAG:-current}"
+PANEL=/etc/sentora/panel
+P=/opt/sentora-sogo
+[ "$(id -u)" -eq 0 ] || { echo "Run this as root."; exit 1; }
+sp() { php -q "$PANEL/bin/setso" --get "$1" 2> /dev/null; }
+OS_TAG=$(sp php_bundle_tag)
+case "$OS_TAG" in
+    alma10|fedora45) ;;
+    *) echo "SOGo comes from this system's own packages here (its updates keep it current): nothing to do."; exit 0 ;;
+esac
+[ -x "$P/sbin/sogod" ] || { echo "SOGo is not installed on this server ($P): nothing to do."; exit 0; }
+PKG=$(sp package_install); PKG=${PKG:-dnf -y -q install}
+NAME="sentora-sogo-$OS_TAG-amd64.tar.gz"
+MINE=$(tr -d ' \n' < "$P/BUNDLE-SHA256" 2> /dev/null || true)
+built() { sed -n "s/^$1=//p" "$2/BUILD-INFO" 2> /dev/null | head -1; }
+
+# the release's build: its SHA-256 from GitHub's list of the release's files
+release_sum() {
+    wget -q -T 20 -O - --header="Accept: application/vnd.github+json" "https://api.github.com/repos/$REPO/releases/tags/$TAG" 2> /dev/null | php -r '
+        $d = json_decode(stream_get_contents(STDIN), true);
+        if (!is_array($d) || empty($d["tag_name"])) { exit(1); }
+        foreach ((array) ($d["assets"] ?? array()) as $a) {
+            if (($a["name"] ?? "") === $argv[1] && preg_match("/^sha256:([0-9a-f]{64})$/", (string) ($a["digest"] ?? ""), $m)) { echo $m[1]; exit(0); }
+        }
+        exit(1);
+    ' "$NAME" 2> /dev/null
+}
+
+if [ "$CHECK" = 1 ]; then
+    WANT=$(release_sum) || { echo "Could not read release $TAG of $REPO (GitHub did not answer, or it has no $NAME)."; exit 1; }
+    if [ "$WANT" = "$MINE" ]; then echo "SOGo is the release's build ($(built sogo "$P"), built $(built built "$P"))."; exit 0; fi
+    echo "A new SOGo build is ready (this server: $(built sogo "$P"), built $(built built "$P"))."
+    exit 10
+fi
+
+WORK=$(mktemp -d /tmp/sentora-sogo-install.XXXXXX)
+trap 'rm -rf "$WORK"' EXIT
+if [ -z "$FILE" ]; then
+    FILE="$WORK/$NAME"
+    WANT=$(release_sum) || { echo "Release $TAG of $REPO has no $NAME (or GitHub did not answer). Nothing changed."; exit 1; }
+    if [ "$WANT" = "$MINE" ]; then echo "SOGo is already the release's build ($(built sogo "$P"), built $(built built "$P")). Nothing changed."; exit 0; fi
+    echo "Downloading $NAME from release $TAG of $REPO"
+    wget -q -O "$FILE" "https://github.com/$REPO/releases/download/$TAG/$NAME" || { echo "Could not download $NAME. Nothing changed."; exit 1; }
+    [ "$(sha256sum "$FILE" | cut -d' ' -f1)" = "$WANT" ] || { echo "$NAME does not match the SHA-256 GitHub lists for it. Nothing changed."; exit 1; }
+    echo "SHA-256 matches the release."
+fi
+# only a Sentora SOGo bundle: sogod inside, and nothing outside /opt/sentora-sogo
+LIST=$(tar -tzf "$FILE" 2> /dev/null) || { echo "$FILE is not a tar.gz file. Nothing changed."; exit 1; }
+grep -qx 'opt/sentora-sogo/sbin/sogod' <<< "$LIST" && ! grep -vq '^opt/sentora-sogo/' <<< "$LIST" \
+    || { echo "$FILE is not a Sentora SOGo bundle. Nothing changed."; exit 1; }
+SUM=$(sha256sum "$FILE" | cut -d' ' -f1)
+mark_build() { printf '%s\n' "$SUM" > "$P/BUNDLE-SHA256" && chmod 644 "$P/BUNDLE-SHA256"; }
+
+# unpack beside the live copy (the same file system, so the swap is a rename)
+STAGE="$P.new"
+rm -rf "$STAGE"
+mkdir -p "$STAGE"
+tar -xzf "$FILE" -C "$STAGE"
+NEW="$STAGE/opt/sentora-sogo"
+chown -R root:root "$NEW"
+if cmp -s "$NEW/sbin/sogod" "$P/sbin/sogod" && cmp -s "$NEW/BUILD-INFO" "$P/BUILD-INFO"; then
+    rm -rf "$STAGE"
+    mark_build
+    echo "SOGo is already this build ($(built sogo "$P"), built $(built built "$P")). Nothing changed."
+    exit 0
+fi
+# the system libraries the new build links to that this server is missing
+LIBS=""
+while read -r lib; do
+    [[ "$lib" =~ ^/usr/lib64/[A-Za-z0-9._+-]+$ ]] && [ ! -e "$lib" ] && LIBS="$LIBS $lib"
+done < "$NEW/RUNTIME-LIBS"
+if [ -n "$LIBS" ]; then
+    echo "Installing the system libraries the new build needs:$LIBS"
+    # shellcheck disable=SC2086
+    $PKG $LIBS > /dev/null 2>&1 || true
+fi
+# it must at least start its own program here
+LD_LIBRARY_PATH="$NEW/lib64:$NEW/lib" ldd "$NEW/sbin/sogod" 2> /dev/null | grep -q 'not found' \
+    && { echo "The new SOGo build is missing system libraries on this server:"; LD_LIBRARY_PATH="$NEW/lib64:$NEW/lib" ldd "$NEW/sbin/sogod" | grep 'not found'; rm -rf "$STAGE"; echo "Nothing changed."; exit 1; }
+
+echo "SOGo on this server:  $(built sogo "$P") (built $(built built "$P"))"
+echo "The release's build:  $(built sogo "$NEW") (built $(built built "$NEW"))"
+if [ "$YES" != 1 ]; then
+    if [ ! -t 0 ]; then rm -rf "$STAGE"; echo "Run it again with --yes to update (nothing changed)."; exit 1; fi
+    printf 'Update SOGo now? Its settings and the mail are kept; webmail and phones pause for a few seconds. (y/n) > '
+    read -r ans
+    case "$ans" in y|Y|yes|YES) ;; *) rm -rf "$STAGE"; echo "Nothing changed."; exit 0 ;; esac
+fi
+
+relabel() { command -v restorecon > /dev/null 2>&1 && selinuxenabled 2> /dev/null && restorecon -R "$P" 2> /dev/null; return 0; }
+answers() {
+    for _ in $(seq 1 30); do
+        systemctl is-active --quiet sogo && curl -s -o /dev/null -m 5 http://127.0.0.1:20000/SOGo/ && return 0
+        sleep 2
+    done
+    return 1
+}
+OLD="$P.old"
+systemctl stop sogo 2> /dev/null || true
+rm -rf "$OLD"
+mv "$P" "$OLD"
+mv "$NEW" "$P"
+rm -rf "$STAGE"
+relabel
+systemctl start sogo 2> /dev/null || true
+if answers; then
+    mark_build
+    rm -rf "$OLD"
+    echo "Updated: SOGo $(built sogo "$P") (built $(built built "$P")); it answers."
+    exit 0
+fi
+echo "SOGo did not answer with the new build: the old one is back."
+systemctl stop sogo 2> /dev/null || true
+rm -rf "$P"
+mv "$OLD" "$P"
+relabel
+systemctl start sogo 2> /dev/null || true
+answers && echo "SOGo answers again with its old build." || echo "WARNING: SOGo does not answer with its old build either (systemctl status sogo)."
+exit 1

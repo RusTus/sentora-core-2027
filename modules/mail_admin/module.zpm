@@ -17,6 +17,14 @@
     .ma-svc b { grid-column: 2; font-size: 11px; font-weight: 600; color: var(--sn-ok, #1e8a4c); }
     .ma-svc li.bad b { color: var(--sn-bad, #c62f2b); }
     .ma-sub { margin: 12px 0 0; font-size: 12px; color: var(--ma-muted); line-height: 1.45; }
+    .ma-build { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--sn-line, #e3e8ee); font-size: 13px; }
+    .ma-build h5 { margin: 0 0 6px; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.4px; color: var(--ma-muted); }
+    .ma-build p { margin: 0 0 6px; }
+    .ma-build p span { color: var(--ma-muted); font-size: 12px; }
+    .ma-build .ma-note { font-size: 12px; color: var(--ma-muted); line-height: 1.45; }
+    .ma-build .ma-note.ok { color: var(--sn-ok, #1e8a4c); }
+    .ma-build .ma-note.bad { color: var(--sn-bad, #c62f2b); }
+    .ma-build form { margin: 8px 0 0; }
     @media (max-width: 900px) { .ma { grid-template-columns: 1fr; } .ma-box { position: static; order: -1; } }
     @media (max-width: 640px) { .ma { padding: 12px; } }
     </style>

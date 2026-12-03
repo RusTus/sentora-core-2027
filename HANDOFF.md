@@ -81,6 +81,14 @@ GNUstep make/base, libwbxml, ytnef, SOPE, SOGo + ActiveSync) into /opt/sentora-s
 installer installs the missing ones). Service `sogo` (unit written by the installer, only
 LD_LIBRARY_PATH), tool wrappers in /usr/local/sbin (setting sogo_tool_dir). New SOGo release: run the
 workflow (version empty = newest), then the install test.
+Updates on existing servers (2026-12-03, the owner's yes): the installer writes /opt/sentora-sogo/BUNDLE-SHA256; once a
+day sys_sogobundle (dryden/sys/sogobundle.class.php, from Mail Config's daemon hook) compares it with the release asset's
+digest (GitHub API) and sends the notice 'sogo-bundle-update'; Mail Config's Mail services box shows the build and an
+Update SOGo button (setting sogo_bundle_update_request); the daemon runs bin/sentora-sogo-install --yes: SHA-256 checked,
+only a bundle with nothing outside /opt/sentora-sogo, missing RUNTIME-LIBS installed, unpacked to /opt/sentora-sogo.new,
+swapped by rename (old kept as .old), restorecon, sogo restarted, 127.0.0.1:20000 must answer within 60 s or the old build
+goes back. Settings (/etc/sogo), the database and mail are never touched. Test: .github/scripts/sogo-update-test.sh in the
+install test (alma10, rocky10, fedora45). Not yet in the SELinux VM test.
 
 ## Server Monitor process list
 
