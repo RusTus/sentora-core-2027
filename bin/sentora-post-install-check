@@ -52,6 +52,11 @@ DB=0
 
 # --- 1. services ------------------------------------------------------------------
 section "Services (running and started at boot)"
+# (the accounts everything runs as: an install started without /usr/sbin in its path made neither)
+for u in sentora vmail; do
+    if id -u "$u" > /dev/null 2>&1; then ok "the user $u is there"
+    else fail "the user $u is missing: the install did not finish (reinstall the OS and run the installer as root)"; fi
+done
 svc() { # label  systemd-unit  process-name
     local running=0 enabled=1
     if [ $SYSTEMD -eq 1 ]; then
