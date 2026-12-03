@@ -702,6 +702,10 @@ has to delete the panel's cookies once.
 
 ## Waiting on the owner (do not start without asking)
 
+**Matomo 6.0 (asked 2026-12-03):** 6.0.0 (2026-11-23) is a major version, not a security release; 5.x still gets releases
+(5.14.3, 2026-11-16), so Sentora stays on 5.14.3 until the owner chooses. Moving means: PHP 8.1+ and MySQL 8.0 / MariaDB
+10.6 (all supported systems have them), glob() allowed in the panel's PHP, a database migration (a column on log_visit, a new
+table: slow on big logs), the SEO plugin gone, One Click Update HTTPS-only. Ack'd in .github/security-watch-ack.txt.
 
 **Native Windows panel, the way it is built (owner, 2026-11-24; started 2026-11-24 with step 1):** the same panel code;
 `sys_versions::IsWindows()` tells the two apart (zPanel's `ShowOSPlatformVersion()` still exists; its old Windows branches
