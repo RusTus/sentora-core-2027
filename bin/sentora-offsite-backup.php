@@ -22,7 +22,7 @@
  * @package Sentora
  * @license GPL-3.0 https://www.gnu.org/licenses/gpl-3.0.html
  *
- * Written by RusTus, 2026-11-26
+ * Written by RusTus, 2026-12-03
  */
 if (PHP_SAPI !== 'cli') {
     http_response_code(404);
