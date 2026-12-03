@@ -1002,7 +1002,7 @@ DNS, FTP, mailboxes and cron on Windows (2026-11-25, tested in the Windows insta
 - Matomo on Windows (2026-11-26): the installer drives Matomo's own setup pages over http://127.0.0.1 (Host: the panel's
   name; database sentora_matomo, user matomo, super user sentora_admin with its password in configs\panel), gives Apache
   write on etc\apps\matomo\tmp and config, runs the console steps (SentoraSync on, framed pages, no browser archiving,
-  no calls home), and unpacks Python 3.13.9 embeddable (pinned SHA-256) into bin\python (setting python_exe).
+  no calls home), and unpacks Python 3.14.10 embeddable (pinned SHA-256) into bin\python (a run again replaces it when the table names another version) (setting python_exe).
   matomo_helper::AppDir/Url/Console have Windows branches (sentora_root; plain http on apache_port; the console as
   SYSTEM with the daemon's PHP); the hourly import writes its Python script to a file (cmd.exe takes no lines in -c).
   The panel's own log on Windows is logs\apache\panel-access.log (ctrl_statsdomains::PanelLog).
@@ -1070,7 +1070,7 @@ C:\zpanel\bin\ftpuser.ps1). It asks about each part, Yes by default (owner: "I'm
 every time"); -Unattended takes every default, a switch answers its own question. The owner's download page is a private
 artifact (a zip; .ps1 downloads are not allowed there). Picks so far: FTP SFTPGo (FileZilla Server and IIS FTP considered); mail Stalwart (SQL directory) unless
 hMailServer 5.8 is released (commits Nov 2026); DNS Technitium or CoreDNS (zone files); cron Task Scheduler; webmail
-Roundcube. Mail is done (2026-11-23, tested on GitHub's Windows Server 2025): Stalwart 1.1.1 under NSSM (service
+Roundcube. Mail is done (2026-11-23, tested on GitHub's Windows Server 2025): Stalwart 1.2.2 (from 1.1.1 on 2026-12-03) under NSSM (service
 Stalwart; RocksDB in C:\zpanel\data\mail; set up through its JMAP API in recovery mode on 8091 so no mail port opens
 before its settings are in: listeners 25/587/465/143/993/995 and https on 127.0.0.1:8443 only, its log, 127.0.0.1 and ::1
 never banned, the shared certificate C:\zpanel\configs\ssl\server.crt/key, the domain and an admin in
