@@ -1002,7 +1002,7 @@ DNS, FTP, mailboxes and cron on Windows (2026-11-25, tested in the Windows insta
 - Matomo on Windows (2026-11-26): the installer drives Matomo's own setup pages over http://127.0.0.1 (Host: the panel's
   name; database sentora_matomo, user matomo, super user sentora_admin with its password in configs\panel), gives Apache
   write on etc\apps\matomo\tmp and config, runs the console steps (SentoraSync on, framed pages, no browser archiving,
-  no calls home), and unpacks Python 3.14.10 embeddable (pinned SHA-256) into bin\python (a run again replaces it when the table names another version) (setting python_exe).
+  no calls home), and unpacks Python 3.13.17 embeddable (pinned SHA-256; the last 3.13 with a Windows build: Python 3.14 broke Matomo's setup and log import in the Windows Server test, 2026-12-03, so a move to 3.14 is its own change, tried there first) into bin\python (setting python_exe; a run again replaces it when the table names another version). Matomo's setup is only counted as done when its super user sentora_admin is in its database (checked with MySQL; otherwise the try is cleaned up and repeated, with the reason Matomo's page gave).
   matomo_helper::AppDir/Url/Console have Windows branches (sentora_root; plain http on apache_port; the console as
   SYSTEM with the daemon's PHP); the hourly import writes its Python script to a file (cmd.exe takes no lines in -c).
   The panel's own log on Windows is logs\apache\panel-access.log (ctrl_statsdomains::PanelLog).
