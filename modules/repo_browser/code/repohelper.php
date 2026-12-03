@@ -226,7 +226,7 @@ class repo_browser_helper
      * belongs to root, so a break-in to the panel can not plant code that the
      * root daemon would run.
      *
-     * Creates the x_zppy_queue table when it does not exist.
+     * Creates the x_zppy_queue table when it does not exist (once a request).
      *
      * @global db_driver $zdbh The panel's database connection.
      * @return void
@@ -234,6 +234,12 @@ class repo_browser_helper
     static function QueueEnsure()
     {
         global $zdbh;
+        // (once a request: the list asks for every add-on, and each CREATE empties the page's remembered reads)
+        static $done = false;
+        if ($done) {
+            return;
+        }
+        $done = true;
         $zdbh->exec("CREATE TABLE IF NOT EXISTS x_zppy_queue (
             zq_id_pk INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
             zq_acc_fk INT NOT NULL, zq_args_tx TEXT NOT NULL, zq_status_vc VARCHAR(10) NOT NULL DEFAULT 'queued',
