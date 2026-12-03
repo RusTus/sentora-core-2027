@@ -700,12 +700,13 @@ has to delete the panel's cookies once.
 
 - (done 2026-11-15, owner's yes) the hand-over shims `node/` and `backup/` were removed from the installers repository: the installers live only in `docker-node/` and `backup-node/` (panels before 2027.86 and Docker Hosting before 130 showed the old addresses).
 
-## Waiting on the owner (do not start without asking)
-
-**Matomo 6.0 (asked 2026-12-03):** 6.0.0 (2026-11-23) is a major version, not a security release; 5.x still gets releases
-(5.14.3, 2026-11-16), so Sentora stays on 5.14.3 until the owner chooses. Moving means: PHP 8.1+ and MySQL 8.0 / MariaDB
+**Matomo 6.0 (owner, 2026-12-03: "Matomo 5 is good"):** Sentora stays on Matomo 5 (5.x security and fix releases
+are taken; 6.x only if the owner asks again). 6.0.0 (2026-11-23) is a major version, not a security release. Moving means: PHP 8.1+ and MySQL 8.0 / MariaDB
 10.6 (all supported systems have them), glob() allowed in the panel's PHP, a database migration (a column on log_visit, a new
 table: slow on big logs), the SEO plugin gone, One Click Update HTTPS-only. Ack'd in .github/security-watch-ack.txt.
+
+## Waiting on the owner (do not start without asking)
+
 
 **Native Windows panel, the way it is built (owner, 2026-11-24; started 2026-11-24 with step 1):** the same panel code;
 `sys_versions::IsWindows()` tells the two apart (zPanel's `ShowOSPlatformVersion()` still exists; its old Windows branches
