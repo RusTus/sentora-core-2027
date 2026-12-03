@@ -1054,7 +1054,7 @@ Roundcube. Mail is done (2026-11-23, tested on GitHub's Windows Server 2025): St
 Stalwart; RocksDB in C:\zpanel\data\mail; set up through its JMAP API in recovery mode on 8091 so no mail port opens
 before its settings are in: listeners 25/587/465/143/993/995 and https on 127.0.0.1:8443 only, its log, 127.0.0.1 and ::1
 never banned, the shared certificate C:\zpanel\configs\ssl\server.crt/key, the domain and an admin in
-configs\stalwart\admin.txt; each run does it again without duplicates), Roundcube 1.7.6 (/webmail, database roundcube),
+configs\stalwart\admin.txt; each run does it again without duplicates), Roundcube 1.7.7 (/webmail, database roundcube),
 and ActiveSync with Z-Push 2.7.7 (/Microsoft-Server-ActiveSync; PECL php_imap 1.0.3; AWL 0.65 for CalDAV; an
 IpcFileProvider written for Windows, as Z-Push's IPC needs sem_get or WinCache; combined backend IMAP + CalDAV + CardDAV;
 LOG_SYSLOG_FACILITY LOG_USER). Apache gets HTTPS on 443 (mail.conf: proxy /dav and /.well-known/cal|carddav to
