@@ -88,7 +88,7 @@ Update SOGo button (setting sogo_bundle_update_request); the daemon runs bin/sen
 only a bundle with nothing outside /opt/sentora-sogo, missing RUNTIME-LIBS installed, unpacked to /opt/sentora-sogo.new,
 swapped by rename (old kept as .old), restorecon, sogo restarted, 127.0.0.1:20000 must answer within 60 s or the old build
 goes back. Settings (/etc/sogo), the database and mail are never touched. Test: .github/scripts/sogo-update-test.sh in the
-install test (alma10, rocky10, fedora45). Not yet in the SELinux VM test.
+install test (alma10, rocky10, fedora45). The SELinux VM test (vm-exercise.sh, "SOGo update") presses the real Update button as the administrator and lets root's daemon do it with SELinux enforcing.
 
 ## Server Monitor process list
 
