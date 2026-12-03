@@ -557,6 +557,7 @@ the node (https://<node>/, `sentora-elk-node kibana-from` limits who reaches it)
   installer did not find useradd (no /usr/sbin in the path): no sentora or vmail user, zsudo not set up, Dovecot refused
   first_valid_uid. Every installer and patch script now exports PATH with the sbin folders first; install-test.sh starts
   the installer with PATH=/usr/local/bin:/usr/bin:/bin.
+  Also: each Linux installer stops (exit 1, plain message) when `id sentora` or `id vmail` fails after useradd.
 - **Released 2027.107 (2026-11-28, ordinary; 3 of the owner's second ten):** the vhost backup clean-up below; Payment
   Plans 114 on Windows (Windows test: a Users-group client with a site switched off and on, Allow Disabled off for the
   check: with it on, the default on every system, a switched-off client's sites stay up).
