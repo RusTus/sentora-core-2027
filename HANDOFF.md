@@ -552,6 +552,11 @@ the node (https://<node>/, `sentora-elk-node kibana-from` limits who reaches it)
 
 ## Recent releases (newest first; every change is in CHANGELOG.md)
 
+- **Released 2027.109 (2026-12-03, ordinary; 5 of the owner's second ten):** Roundcube 1.7.7 (security; signed package checked; the
+  Windows installer pins it too), SOGo 5.12.14 bundles (alma10, fedora45: new installs; existing servers keep their build
+  until the SOGo update path, next), installers' user checks, Repo Browser queue check once a page, post-install users check.
+  Tested: install test (5 systems, then deb13 alma10 and alma10 fedora45 with the branch), VM test (alma10 deb13: Roundcube
+  login), Windows Server test (mail test logs into Roundcube 1.7.7).
 - **Released 2027.108 (2026-12-02, ordinary; 4 of the owner's second ten):** the installers' command path below.
 - **Installers' command path (2026-12-02, the owner's Debian 13 VM on a Synology NAS):** started from plain `su`, the
   installer did not find useradd (no /usr/sbin in the path): no sentora or vmail user, zsudo not set up, Dovecot refused
