@@ -560,6 +560,8 @@ the node (https://<node>/, `sentora-elk-node kibana-from` limits who reaches it)
 
 ## Recent releases (newest first; every change is in CHANGELOG.md)
 
+- **Released 2027.110 (2026-12-03, ordinary; 6 of the owner's second ten):** SOGo updates on existing AlmaLinux/Rocky/RHEL/Fedora
+  servers (daily check, notice, Update SOGo in Mail Config, sentora-sogo-install; install test and SELinux VM test passed).
 - **Released 2027.109 (2026-12-03, ordinary; 5 of the owner's second ten):** Roundcube 1.7.7 (security; signed package checked; the
   Windows installer pins it too), SOGo 5.12.14 bundles (alma10, fedora45: new installs; existing servers keep their build
   until the SOGo update path, next), installers' user checks, Repo Browser queue check once a page, post-install users check.
