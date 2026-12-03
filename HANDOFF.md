@@ -1054,7 +1054,11 @@ DNS, FTP, mailboxes and cron on Windows (2026-11-25, tested in the Windows insta
 Where Windows lives (owner, 2026-11-25): the native installer moved from RusTus/sentora-windows-2027 (left with a note) to
 sentora-installers-2027/windows/server (install-zpanel-stack.ps1; install-web-stack.ps1 = the same file with
 $Edition = 'stack', kept for other uses; README.txt; tests/), tested by .github/workflows/windows-server-test.yml there (a
-push to windows/server, and every release). Each installers release builds sentora-windows-server.zip with the core's
+push to windows/server, and every release). Its job "upgrade" installs the current release (its installer from the tag
+current, its panel), sends mail to a mailbox, runs this installer over it as an update does, and checks the mail, the
+passwords, the panel and the services came through: the way every server goes at the next release. The job "win"
+updates its own newer build to the current release from the panel's page; when that release has an older version of a
+program (Stalwart's stored data does not go back to an older Stalwart), it is skipped with a note until a release has them. Each installers release builds sentora-windows-server.zip with the core's
 VERSION written in; the installer takes the panel from the core's and the installers' current releases, and
 sentora-update.ps1 the zip from the installers' current release, each file checked against the SHA-256 GitHub keeps for it.
 
