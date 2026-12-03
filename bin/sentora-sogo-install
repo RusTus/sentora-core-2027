@@ -77,8 +77,9 @@ if [ -z "$FILE" ]; then
 fi
 # only a Sentora SOGo bundle: sogod inside, and nothing outside /opt/sentora-sogo
 LIST=$(tar -tzf "$FILE" 2> /dev/null) || { echo "$FILE is not a tar.gz file. Nothing changed."; exit 1; }
-grep -qx 'opt/sentora-sogo/sbin/sogod' <<< "$LIST" && ! grep -vq '^opt/sentora-sogo/' <<< "$LIST" \
-    || { echo "$FILE is not a Sentora SOGo bundle. Nothing changed."; exit 1; }
+if ! grep -qx 'opt/sentora-sogo/sbin/sogod' <<< "$LIST" || grep -v -e '^opt/sentora-sogo/' -e '^opt/$' <<< "$LIST" | grep -q .; then
+    echo "$FILE is not a Sentora SOGo bundle. Nothing changed."; exit 1
+fi
 SUM=$(sha256sum "$FILE" | cut -d' ' -f1)
 mark_build() { printf '%s\n' "$SUM" > "$P/BUNDLE-SHA256" && chmod 644 "$P/BUNDLE-SHA256"; }
 
