@@ -95,7 +95,8 @@ class sys_sogobundle
     }
 
     /**
-     * The last check: array('checked' => time, 'state' => 'ready'|'current'|'', 'published' => 'Y-m-d', 'error' => text).
+     * The last check: array('checked' => time, 'state' => 'ready'|'current'|'', 'published' => 'Y-m-d', 'error' => text,
+     * 'sha256' => the release's build).
      *
      * @return array<string, mixed>
      */
@@ -123,7 +124,7 @@ class sys_sogobundle
      */
     static function Check()
     {
-        $state = array('checked' => time(), 'state' => '', 'published' => '', 'error' => '');
+        $state = array('checked' => time(), 'state' => '', 'published' => '', 'error' => '', 'sha256' => '');
         $p = self::Prefix();
         if ($p === '') {
             self::Save(self::STATE, json_encode($state));
@@ -146,8 +147,20 @@ class sys_sogobundle
             self::Save(self::STATE, json_encode($state));
             return 'SOGo: ' . $state['error'];
         }
+        $state['sha256'] = $want;
+        return self::Compare($state);
+    }
+
+    /**
+     * Compare the installed build with the release's build of a check, save it and send or take away the notice.
+     *
+     * @param array<string, mixed> $state A check with the release's 'sha256'.
+     * @return string What happened, for the daemon's log.
+     */
+    static function Compare(array $state)
+    {
         $mine = self::Installed();
-        $state['state'] = $mine['sha256'] === $want ? 'current' : 'ready';
+        $state['state'] = $mine['sha256'] === $state['sha256'] ? 'current' : 'ready';
         self::Save(self::STATE, json_encode($state));
         return self::Notice($state, $mine);
     }
@@ -218,7 +231,9 @@ class sys_sogobundle
                 $last = trim((string) end($lines));
                 self::Save(self::RESULT, json_encode(array('ok' => $rc === 0, 'text' => mb_substr($last, 0, 300), 'time' => time())));
                 $out .= 'SOGo update: ' . ($rc === 0 ? 'done' : 'FAILED') . ' (' . $last . ')' . fs_filehandler::NewLine();
-                return $out . self::Check();
+                // the release's build is known from the last check: no second call to GitHub (it limits calls without a login)
+                $s = self::State();
+                return $out . (preg_match('/^[0-9a-f]{64}$/', (string) ($s['sha256'] ?? '')) ? self::Compare($s) : self::Check());
             }
             $out .= 'SOGo update request ignored (SOGo is not Sentora\'s build here).' . fs_filehandler::NewLine();
         }
