@@ -101,7 +101,7 @@ The installer, the service settings and the PHP bundles come from the companion 
 
 ## Installing
 
-On the new server, as root. One command for every supported system: it finds out which Linux this is, downloads that system's installer, checks it against the SHA-256 GitHub lists for it, and runs it (`--check` only downloads and checks):
+On the new server, as root (log in as root, or `sudo -i`, or `su -` with the dash: a plain `su` leaves out root's command folders). One command for every supported system: it finds out which Linux this is, downloads that system's installer, checks it against the SHA-256 GitHub lists for it, and runs it (`--check` only downloads and checks):
 
 ```bash
 wget -O sentora2027-install https://github.com/RusTus/sentora-installers-2027/releases/download/current/sentora2027-install
