@@ -1060,15 +1060,23 @@ DNS, FTP, mailboxes and cron on Windows (2026-11-25, tested in the Windows insta
   every account's PHP). apps::Run sends helper.php a FastCGI request; an install or removal is a FastCGI request to
   worker.php with op start and the task (passwords too) in its body: it checks the task (its home is the folder above its
   .apps, every path inside it) and starts php.exe on itself in the background (proc_open, not waited for), the task on its
-  input, the account's php.ini without the web guard, open_basedir = the account's folder and Apps' package folders,
-  max_execution_time = the task's time; that PHP does the steps (tar.exe, WP-CLI as array commands, OpenCart's installer
+  input, the account's php.ini without the web guard, open_basedir = the account's folder, Apps' package folders and
+  MySQL's public key (the -d value in quotes: PHP cuts an unquoted -d value like C:/a/;C:/b/ at its first ;, which hid
+  WP-CLI and made every step a silent no-op), max_execution_time = the task's time; that PHP does the steps (tar.exe, WP-CLI as array commands, OpenCart's installer
   and config code from apps_jobs::OpenCartInstallCode/OpenCartConfigCode, removals that never follow a link and say so
   when one leads out) and writes hostdata\NAME\tmp\apps-task-ID.out and .rc, which the daemon reads (not through a link) and
   deletes. Tried on Linux with a stand-in copy: WordPress and OpenCart installed with the passwords chosen, removals,
   another account's task and paths outside refused, a link on the way refused, the time limit gives 124). Windows test:
   the list read, zGod installed and its page loads, Visitor Stats refused; QuickFig saves DISALLOW_FILE_EDIT into a site's
   wp-config.php and sets aside a planted junction; Apps installs WordPress into a domain's folder through its page (served,
-  wp-config.php owned by the account's PHP) and removes it (folder and database gone).
+  wp-config.php owned by the account's PHP; served again after a MySQL restart) and removes it (folder and database gone).
+  WordPress's install checks the database first and says MySQL's own reason. A trace of the worker's commands (each
+  command, exit code and output size) is switched on by an empty file tmp\apps-trace in the account's folder.
+- Windows, MySQL's public key (2026-12-04): MySQL 8.4's caching_sha2_password needs it (or TLS) for a user's first login
+  after MySQL starts; PHP reads bin\php\mysql-public-key.pem (mysqlnd.sha256_server_public_key). An account's PHP could
+  not open it (open_basedir), so its sites' first login after a MySQL restart was refused ("Access denied ... using
+  password: YES") until another login of that user got through. phpaccount.ps1 now adds that one file to each account's
+  fence (not a secret); existing servers get it when the installer runs again (sentora-update).
 - Still Linux-only, each needing its own Windows way (2026-11-25): PHP updates per version (a new installer brings new
   builds), GoAccess (no native Windows build; Matomo is there), add-ons not yet checked for Windows
   (left: Log Forwarder, Web Hardening, Visitor Stats, Webalizer: each uses Linux
