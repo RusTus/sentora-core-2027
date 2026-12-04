@@ -1052,11 +1052,26 @@ DNS, FTP, mailboxes and cron on Windows (2026-11-25, tested in the Windows insta
   and SYSTEM full, the account's PHP and Apache read) before it is checked (not a link, realpath the same) and written; the
   folders it made are listed in /var/lib/sentora/quickfig/win-made.json, any other .quickfig is renamed aside; the helper
   answers FastCGI only on Windows, only POST, only from a .quickfig folder and only for its own account's folder; no WP-CLI,
-  bin/magento or permissions card on Windows). Windows test: the list read, zGod installed and its page loads, Visitor
-  Stats refused; QuickFig saves DISALLOW_FILE_EDIT into a site's wp-config.php and sets aside a planted junction.
+  bin/magento or permissions card on Windows), Apps (108, 2026-12-04: WordPress and OpenCart; Snipe-IT and Git deploy
+  stay Linux-only (git, ssh, Composer as the account), hidden from Recipes on Windows. The same route as QuickFig
+  (apps_win in code/win.php): the daemon's Sync keeps helper.php and worker.php (code/winworker.php) in hostdata\NAME\.apps,
+  made and closed the same way, listed in /var/lib/sentora/apps/win-made.json; Apps' own folder is closed once (win-closed:
+  Administrators/SYSTEM full, Apache and the group SentoraPHP read, inherited, so packages and wp-cli.phar are readable by
+  every account's PHP). apps::Run sends helper.php a FastCGI request; an install or removal is a FastCGI request to
+  worker.php with op start and the task (passwords too) in its body: it checks the task (its home is the folder above its
+  .apps, every path inside it) and starts php.exe on itself in the background (proc_open, not waited for), the task on its
+  input, the account's php.ini without the web guard, open_basedir = the account's folder and Apps' package folders,
+  max_execution_time = the task's time; that PHP does the steps (tar.exe, WP-CLI as array commands, OpenCart's installer
+  and config code from apps_jobs::OpenCartInstallCode/OpenCartConfigCode, removals that never follow a link and say so
+  when one leads out) and writes hostdata\NAME\tmp\apps-task-ID.out and .rc, which the daemon reads (not through a link) and
+  deletes. Tried on Linux with a stand-in copy: WordPress and OpenCart installed with the passwords chosen, removals,
+  another account's task and paths outside refused, a link on the way refused, the time limit gives 124). Windows test:
+  the list read, zGod installed and its page loads, Visitor Stats refused; QuickFig saves DISALLOW_FILE_EDIT into a site's
+  wp-config.php and sets aside a planted junction; Apps installs WordPress into a domain's folder through its page (served,
+  wp-config.php owned by the account's PHP) and removes it (folder and database gone).
 - Still Linux-only, each needing its own Windows way (2026-11-25): PHP updates per version (a new installer brings new
   builds), GoAccess (no native Windows build; Matomo is there), add-ons not yet checked for Windows
-  (left: Apps, Log Forwarder, Web Hardening, Visitor Stats, Webalizer: each uses Linux
+  (left: Log Forwarder, Web Hardening, Visitor Stats, Webalizer: each uses Linux
   tools, users or paths).
 Where Windows lives (owner, 2026-11-25): the native installer moved from RusTus/sentora-windows-2027 (left with a note) to
 sentora-installers-2027/windows/server (install-zpanel-stack.ps1; install-web-stack.ps1 = the same file with
