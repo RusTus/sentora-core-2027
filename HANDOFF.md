@@ -560,6 +560,7 @@ the node (https://<node>/, `sentora-elk-node kibana-from` limits who reaches it)
 
 ## Recent releases (newest first; every change is in CHANGELOG.md)
 
+- **Released 2027.112 (2026-12-04, full test; 8 of the owner's second ten):** QuickFig 211 and Apps 108 on Windows panels (each account's own PHP, FastCGI; Apps' worker in the background), Windows accounts' PHP may read MySQL's public key (sites' first MySQL login after a restart was refused). Full test (VM test) run: the last one before was 2027.91.
 - **Released 2027.111 (2026-12-03, ordinary; 7 of the owner's second ten):** Windows: Matomo's super user made again and repaired on a rerun (panel's Matomo token and site ids reset), Docker Hosting 142 for Windows panels, Stalwart 1.2.2, Python 3.14.10, the Windows test's upgrade job. Last full test is still 2027.91: ask the owner about one before the next release with Linux changes.
 - **Released 2027.110 (2026-12-03, ordinary; 6 of the owner's second ten):** SOGo updates on existing AlmaLinux/Rocky/RHEL/Fedora
   servers (daily check, notice, Update SOGo in Mail Config, sentora-sogo-install; install test and SELinux VM test passed).
