@@ -38,7 +38,8 @@ class sys_winspamav
             'clam_max_files' => null, 'clam_scan_archive' => null, 'clam_scan_pdf' => null, 'clam_scan_ole2' => null, 'clam_block_macros' => null,
             'clam_scan_html' => null, 'clam_phishing_sigs' => null, 'clam_phishing_urls' => null, 'clam_heuristic' => null, 'clam_alert_encrypted' => null,
             'clam_db_checks' => null, 'clam_threads' => '8',
-            'sa_enabled' => null, 'sa_required_score' => null, 'sa_reject_score' => '0', 'sa_user_settings' => null,
+            'sa_enabled' => null, 'sa_required_score' => null, 'sa_reject_score' => '0', 'sa_subject_tag' => '', 'sa_default_action' => null,
+            'sa_user_settings' => null,
             'sa_allow_from' => null, 'sa_block_from' => null,
             'fs_enabled' => null, 'fs_hour' => null, 'fs_full_day' => null, 'fs_max_file_size' => null, 'fs_backups' => null, 'fs_quarantine' => null,
             'fs_notify_owner' => null,
@@ -69,6 +70,10 @@ class sys_winspamav
         $out['sa_required_score'][4] = 'Mail scoring this or more is spam. Lower catches more spam but also more good mail.';
         $out['sa_allow_from'][4] = 'Never spam, for every mailbox: one address or pattern per line (like *@partner.com). The mail server takes 100 off their score.';
         $out['sa_block_from'][4] = 'Always spam, for every mailbox: the mail server adds 100 to their score.';
+        // (both through the panel's filter on each mailbox, sys_winmail::SpamRules: one its owner made in webmail is left alone)
+        $out['sa_subject_tag'][4] = 'Put in front of the subject of spam (empty: subjects are left alone; the default here, as Stalwart marks spam in its headers).';
+        $out['sa_default_action'][4] = 'For mailboxes whose owner has not chosen.';
+        $out['sa_default_action'][5] = array('folder' => 'The Junk Mail folder', 'inbox' => 'The inbox, marked as spam');
         $out['sa_user_settings'][4] = 'In Mail > SpamAV: spam filter on or off, sensitivity, Junk Mail folder or inbox, allowed and blocked senders, for their own mailboxes (a filter on the mailbox; one the owner made and switched on in webmail is left alone).';
         return $out;
     }

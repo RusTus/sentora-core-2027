@@ -138,6 +138,9 @@ class sys_winmail
     /** The name of the panel's Sieve script on a mailbox with a forwarder. */
     const FWD_SCRIPT = 'sentora-forward';
 
+    /** SetForward's answer when the mailbox's owner has a script of their own switched on. */
+    const OWN_SCRIPT = 'the mailbox has its own Sieve script switched on (its filters): it is not replaced';
+
     /**
      * The list address a forwarder to several addresses goes through (Stalwart redirects once per script).
      *
@@ -162,18 +165,20 @@ class sys_winmail
     }
 
     /**
-     * A mailbox's spam choices (Mail > SpamAV) as Sieve rules, or null when they are Stalwart's own handling (spam to
-     * Junk Mail). Stalwart marks mail with X-Spam-Status (Yes/No) and X-Spam-Score ("spam, score=11.60").
-     * The sender patterns were checked when saved (letters, digits, . * ? _ + = - and @: nothing that ends a string).
+     * A mailbox's spam rules as Sieve (Mail > SpamAV's choices, and the server's subject tag and "where spam goes" from
+     * SpamAV Admin), or null when Stalwart's own handling does it (spam to Junk Mail, the subject left alone).
      *
      * @param string $addr The mailbox.
-     * @return array{need: string[], body: string}|null
+     * @return array{need: string[], body: string, own: bool}|null own: from the owner's saved choices (else the server's).
      */
     static function SpamRules($addr)
     {
         $p = sys_spamav::Prefs($addr);
         $user = sys_spamav::On('sa_user_settings');
         $score = $user ? (string) $p['score'] : '';
+        $action = $p['action'] !== '' ? (string) $p['action'] : (string) sys_spamav::Get('sa_default_action');
+        // the tag as a Sieve string (Clean allows no backslash or line break; a "${" would be read as a variable)
+        $tag = str_replace(array('"', '${'), array('\\"', '$ {'), (string) sys_spamav::Get('sa_subject_tag'));
         $allow = $block = array();
         if ($user) {
             foreach (array('allow', 'block') as $k) {
@@ -185,20 +190,26 @@ class sys_winmail
                 }
             }
         }
-        if (!$p['saved'] || ($p['enabled'] && $score === '' && $p['action'] !== 'inbox' && !$p['delete_high'] && !$allow && !$block)) {
+        if ($p['enabled'] && $score === '' && $action !== 'inbox' && !$p['delete_high'] && !$allow && !$block && $tag === '') {
             return null;
         }
         $n = "\r\n";
         if (!$p['enabled']) {
-            return array('need' => array('fileinto'), 'body' => '# SpamAV: the spam filter is off for this mailbox' . $n . 'fileinto "INBOX";' . $n);
+            return array('need' => array('fileinto'), 'body' => '# SpamAV: the spam filter is off for this mailbox' . $n . 'fileinto "INBOX";' . $n, 'own' => true);
         }
         $need = array('fileinto', 'mailbox');
+        $mark = '';
+        if ($tag !== '') {
+            $need = array_merge($need, array('variables', 'editheader'));
+            $mark = 'if header :matches "Subject" "*" { set "subject" "${1}"; } else { set "subject" ""; } '
+                . 'deleteheader "Subject"; addheader :last "Subject" "' . $tag . ' ${subject}"; ';
+        }
         $b = '# SpamAV' . $n;
         if ($allow) {
             $b .= 'if address :all :matches "from" [' . implode(', ', $allow) . '] { fileinto "INBOX"; stop; }' . $n;
         }
         if ($block) {
-            $b .= 'if address :all :matches "from" [' . implode(', ', $block) . '] { fileinto :create "Junk Mail"; stop; }' . $n;
+            $b .= 'if address :all :matches "from" [' . implode(', ', $block) . '] { ' . $mark . 'fileinto :create "Junk Mail"; stop; }' . $n;
         }
         $num = function ($at) {
             // the score's whole part, compared as a number (a negative score is never at or above)
@@ -214,9 +225,9 @@ class sys_winmail
             $b .= 'if ' . $num(15) . ' { discard; stop; }' . $n;
         }
         $spam = $score !== '' ? $num((int) $score) : 'header :matches "X-Spam-Status" "Yes*"';
-        $b .= 'if ' . $spam . ' { ' . ($p['action'] === 'inbox' ? 'fileinto "INBOX";' : 'fileinto :create "Junk Mail";') . ' stop; }' . $n
+        $b .= 'if ' . $spam . ' { ' . $mark . ($action === 'inbox' ? 'fileinto "INBOX";' : 'fileinto :create "Junk Mail";') . ' stop; }' . $n
             . 'fileinto "INBOX";' . $n;
-        return array('need' => $need, 'body' => $b);
+        return array('need' => array_values(array_unique($need)), 'body' => $b, 'own' => (bool) $p['saved']);
     }
 
     /**
@@ -308,7 +319,7 @@ class sys_winmail
             return ($r !== null && $r[0][0] === 'SieveScript/set' && empty($r[0][1]['notDestroyed'])) ? '' : 'Stalwart refused (' . json_encode($r === null ? self::$why : $r[0]) . ')';
         }
         if ($other) {
-            return 'the mailbox has its own Sieve script switched on (its filters): it is not replaced';
+            return self::OWN_SCRIPT;
         }
         $set = array('accountId' => $acctId);
         if ($ours === null) {
@@ -573,8 +584,9 @@ class sys_winmail
         $spam = array();
         try {
             sys_spamav::Ensure();
-            foreach ($zdbh->query("SELECT LOWER(sp_mailbox_vc) FROM x_spamav_prefs")->fetchAll(PDO::FETCH_COLUMN) as $a) {
-                if (isset($want[$a]) && ($r = self::SpamRules($a)) !== null) {
+            // (every mailbox: the server's subject tag and "where spam goes" count for those whose owner chose nothing)
+            foreach (array_keys($want) as $a) {
+                if (($r = self::SpamRules($a)) !== null) {
                     $spam[$a] = $r;
                 }
             }
@@ -599,6 +611,9 @@ class sys_winmail
                 continue;
             }
             $why = self::SetForward($accts[$addr], $script);
+            if ($why !== '' && $why === self::OWN_SCRIPT && !isset($fwds[$addr]) && isset($spam[$addr]) && !$spam[$addr]['own']) {
+                continue;   // (only the server's spam settings, and the owner keeps filters of their own: left alone, not logged)
+            }
             if ($why !== '') {
                 $out[] = 'Mail: the filter (forwarder, spam choices) of ' . $addr . ' was not ' . ($script === null ? 'removed' : 'set') . ': ' . $why;
                 if (isset($fstate[$addr])) {

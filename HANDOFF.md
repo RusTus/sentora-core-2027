@@ -861,7 +861,13 @@ enviroment_configure.php (databases, hMailServer.ini, passwords, login_details.t
 added a hosts-file entry so the server reached its own panel and new domains. Its Windows settings, for the drivers still to
 come: FileZilla Server (ftp_service_root, ftp_config_file "FileZilla Server.xml"), BIND (bind_dir, named_dir, named_check*),
 hMailServer (its own database zpanel_hmail), cron_file c:/windows/system32/crontab (a cron service for Windows), zip_exe 7-Zip.
-Sentora 2027 uses SFTPGo, Stalwart, CoreDNS and Task Scheduler instead.) Not built yet on Windows: the quota pages, custom vhost entries, port forwarding.
+Sentora 2027 uses SFTPGo, Stalwart, CoreDNS and Task Scheduler instead.) Not built yet on Windows: port forwarding.
+Quotas on Windows (2026-12-05): the daemon's zpx_core_module part counts disk (the account's hostdata folder, junctions and
+links not followed: fs_director::IsJunction; mail from Stalwart, JMAP Quota/get per mailbox, sys_winmail::UsedByDomain) and
+bandwidth (each site's <domain>-bandwidth.log, written by sys_winvhosts with bandwidth_log_format) as on Linux; a quota of 0
+is no limit. An account over its disk or bandwidth quota this month has its sites shown the static diskexceeded or
+bandwidthexceeded page (sys_winvhosts::Over, at the daemon run; QuotaTrigger rewrites the sites when an account goes over or
+back). Tested in the Windows install test (a 1 MB quota with a 2 MB file, bandwidth quota 1 MB, both back after).
 HTTPS per website (2026-11-25): the Sencrypt page works on Windows (self-signed, your own certificate, Let's Encrypt).
 Certificates and keys are kept in C:\zpanel\data\sentora\certs\<user>\ssl\sencrypt\ (sys_winvhosts::CertHome; on Linux it
 is still hostdata/<user>), a folder only Administrators, SYSTEM and Apache's account may use, so the accounts' own PHP can
@@ -873,8 +879,15 @@ certificate a change, so Apache restarts and takes it; Sencrypt's daily renewal 
 configs\apache\ssl.conf (Listen 443, TLS 1.2/1.3 and the ciphers in one place, and with the panel but no mail the panel as
 the site for names no website claims, on configs\ssl\server.crt), included before the sites with mail.conf; firewall: 443
 for Apache. On Windows PHP has no openssl.cnf of its own, so key and request calls pass PHP's extras\ssl\openssl.cnf
-(sys_winvhosts::OpensslArgs). The panel's own certificate is not offered on Windows yet (it uses configs\ssl\server.crt;
-the page says so). Tested in the Windows install test with a self-signed certificate (served with its own name, PHP the
+(sys_winvhosts::OpensslArgs). The panel's own certificate (2026-12-05): made, uploaded or got from Let's Encrypt on the
+Sencrypt page as on Linux (panel_ssl_tx); at every daemon run sys_winvhosts::PanelCert copies it (with its chain) into
+configs\ssl\server.crt and server.key, which Apache (panel, webmail, ActiveSync) and Stalwart (IMAP, SMTP) use, after
+keeping the installer's pair as server.crt.installer / server.key.installer; Apache is tested first (refused: the old pair is
+put back), then restarted, and Stalwart too. Only a certificate that is valid and names the panel's host (subjectAltName,
+or the common name when it has none) is taken; when panel_ssl_tx is emptied or its files are gone, the installer's pair is
+put back. Let's Encrypt's check files for it come from the same acme folder as the sites'; the daily renewal uses it too.
+Tested in the Windows install test (a self-signed one for the panel's name on 443 and IMAPS, then deleted: the installer's
+is back on both). Tested in the Windows install test with a self-signed certificate (served with its own name, PHP the
 account's own over HTTPS, 301 from HTTP, check files served and never run, the account's PHP refused the key); Let's
 Encrypt itself is not tested there (no public name). An older install's mail.conf opened 443 itself: the installer takes its Listen and TLS lines out (they are ssl.conf's), or Apache would refuse the port twice on a repair or update. The test also deletes the certificate on the Sencrypt page (files go, the domain is back on plain HTTP). (The panel refuses a parked domain that looks like a subdomain of another account's domain, e.g. one sharing
 example.net with a domain already there: an old rule, not Windows'.)
@@ -1012,8 +1025,12 @@ DNS, FTP, mailboxes and cron on Windows (2026-11-25, tested in the Windows insta
   sa_block_from; 2026-11-27) are Stalwart spam rules of type Any, sentora_allow and sentora_block
   (SenderRules: matches('(?i)^(pattern|...)$', from) || the same on env_from; * -> .*, ? -> ., . and + as [.] [+], no
   backslashes), tagging SENTORA_ALLOW / SENTORA_BLOCK, whose x:SpamTag scores are -100 / +100; an empty list's rule is
-  removed. After rules or scores change the daemon asks x:Action ReloadSettings. Not on Windows: the subject tag and
-  "where spam goes" (Stalwart files spam into Junk Mail).
+  removed. After rules or scores change the daemon asks x:Action ReloadSettings. The subject tag and "where spam goes"
+  (2026-12-05; Windows defaults: no tag, Junk Mail, so nothing changes until the administrator sets them) are rules in
+  the panel's Sieve script on each mailbox (sys_winmail::SpamRules: editheader puts the tag in front of the subject of
+  mail Stalwart marked as spam; "inbox" files it there): every mailbox gets the script while either is set, a mailbox
+  whose owner chose in Mail > SpamAV follows its own choice, and one with its own script switched on (webmail filters)
+  is left alone without a log line. Tested in the Windows install test (tag "[SPAM] ***" and inbox, then back).
 - Mail > SpamAV for mailbox owners (2026-11-26): on Windows too. Stalwart marks mail with X-Spam-Status (Yes/No) and
   X-Spam-Score ("spam, score=11.60") and files spam into "Junk Mail" by itself (seen with GTUBE in the Windows test).
   A mailbox's saved choices (x_spamav_prefs; sys_winmail::SpamRules) become Sieve rules in the panel's one script on the
