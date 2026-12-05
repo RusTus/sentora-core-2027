@@ -61,7 +61,11 @@ class matomo_helper
      */
     static function Installed()
     {
-        return is_file(self::AppDir() . 'config/config.ini.php') && is_dir(self::AppDir() . 'plugins/SentoraSync');
+        // (only once Matomo's own setup has finished: while its setup pages run, the settings file is there without the
+        // database login or with installation_in_progress, and the sync changing it then loses the login Matomo writes)
+        $c = @file_get_contents(self::AppDir() . 'config/config.ini.php');
+        return is_string($c) && is_dir(self::AppDir() . 'plugins/SentoraSync')
+            && preg_match('/^\s*username\s*=\s*"[^"]+"/m', $c) && !preg_match('/^\s*installation_in_progress\s*=\s*"?1/m', $c);
     }
 
     /**
