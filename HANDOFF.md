@@ -528,6 +528,29 @@ the node (https://<node>/, `sentora-elk-node kibana-from` limits who reaches it)
     alarms/snapshot_days; "on" = uptime or CPU > 0, no power state in Metricbeat). Data stream logs-vsphere-*, data view
     sentora-vsphere. The whole-way test runs vcsim (4 hosts, 12 VMs, 2 datastores). Alerts: vsphere-ds (90/97%),
     vsphere-host (red), vsphere-busy (90% over 15 min), vsphere-alarm (red), vsphere-snap (> 7 days), vsphere-quiet.
+  - Aruba (owner, 2026-12-05: an Aruba 7205 controller, its APs and Aruba switches; users, traffic, roaming, weak signals,
+    2.4/5 GHz interference). One source, the kind of device read from each line (aruba.device controller or switch;
+    aruba.os ArubaOS, AOS-CX, AOS-Switch), so separate boards: Wi-Fi, Wi-Fi health, Wi-Fi wall, Switches.
+    `sentora-elk-node aruba ADDRESS [udp]` (once per device; /etc/sentora-elk/sources/aruba lines "ADDRESS tls|udp";
+    `aruba off [ADDRESS]`): rsyslog imtcp 6519 gtls anon with web.crt (as Veeam: the device checks the node's CA) and/or
+    imudp 6519 (UDP only for a device without TLS: ArubaOS before 8.9), each ruleset `$fromhost-ip == [list]`, forwarded to
+    Logstash `aruba` 127.0.0.1:5520 (company/aruba.conf, template aruba-template.json: aruba.*, flattened aruba_kv).
+    Firewall entries "ADDRESS 6519" or "ADDRESS 6519/udp" (ufw and firewalld take the protocol); SELinux labels tcp+udp
+    6519 and tcp 5520. Time = when the node took the line (BSD syslog has no zone), except AOS-CX's RFC 5424 time.
+    event.action from the words (sign-in, sign-in-failed, connect, disconnect, roam, roam-failed, weak-signal,
+    channel-change + aruba.reason, interference, radar, ap-up/down, wireless-threat, user-on/off, port-up/down, poe,
+    stp, loop, admin-login, config-change); aruba.problem marks the ones worth seeing first.
+    `sentora-elk-node aruba-api CONTROLLER USER` (a `mgmt-user USER read-only` on the controller): the reader, every
+    5 minutes, logs in at https://CONTROLLER:4343/v1/api/login (cert pinned by SHA-256, as Veeam), showcommand: show ap
+    database long, show ap radio-summary (NF/U/I = noise/use/interference), show user-table, show ap association,
+    show ap debug client-table ap-name X (per AP, at most 100: Last_Rx_SNR, Tx_Retries, rates, health), show cpuload.
+    Documents ap-state / radio / client / controller (ids per 5-minute slot). Columns found by name loosely; `check`
+    prints the columns each command gave. NOT yet seen against a real controller: the stand-in tests/elk/fakearuba.py
+    is shaped from ArubaOS 8 docs; when the owner's 7205 answers, compare its columns (sentora-elk-reader.py check).
+    Traffic: packets per client (counter deltas) and radio use; bytes per user/app would need AppRF or IPFIX (not done).
+    Alerts: aruba-ap (down; API, else syslog), aruba-guess (>= 15 failed sign-ins per user or device in 15 min),
+    aruba-busy (a radio >= 80% busy over 15 min, says whether it is interference), aruba-rogue, aruba-loop, aruba-quiet
+    (60 min). Log Forwarder 217: Sources card row and alert kinds.
   - 4K TV (owner, 2026-11-21): the walls are at most 48 rows (fits a 4K screen at 150%); detailed boards may scroll.
   - Alerts added: a Veeam job's last run failed; >= 5 failed FortiGate admin logins or >= 20 failed VPN logins in 15 min.
   - `sentora-elk-node update` fetches the newest installer from master2027 first (bash -n and its "Checking" step must
