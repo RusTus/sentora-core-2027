@@ -666,8 +666,12 @@ class sys_phpext
                     $look = self::WinLook($dir);
                 }
             }
+            // (its exact release, for the PHP Versions page: a panel update brings newer ones)
+            $rel = array();
+            exec('"' . str_replace('/', '\\', $dir . '/php.exe') . '" -n -r "echo PHP_VERSION;" 2>&1', $rel);
             $inv[$v] = array('checked' => time(), 'loaded' => $look['loaded'], 'files' => $look['files'], 'by' => $look['by'], 'addable' => array(),
-                'results' => $results, 'system' => $v === $default, 'sig' => $sig);
+                'results' => $results, 'system' => $v === $default, 'sig' => $sig,
+                'release' => (isset($rel[0]) && preg_match('/^[0-9]+\.[0-9]+\.[0-9]+$/', trim($rel[0]))) ? trim($rel[0]) : '');
         }
         if ($any) {
             // (the accounts' PHP is built from these files: the sync rebuilds each account whose php.ini is older, and

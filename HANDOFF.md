@@ -1103,6 +1103,11 @@ DNS, FTP, mailboxes and cron on Windows (2026-11-25, tested in the Windows insta
   from bin\php-*, RecordLive/LiveState from the pool names). The PHP Versions page itself (extensions, updates) is Linux's.
 - The PHP Versions page on Windows (2026-11-26): the versions and their switches (php_versions_enabled); its daemon hook
   returns at once there; older logins, PHP updates and extensions are hidden (Linux's).
+  PHP updates on Windows (2026-12-05): no per-version Update button (it would trust windows.php.net's list at run time).
+  The security watch (.github/scripts/security-watch.py, check_windows) reports a newer Windows build of each line; the
+  pin in $Pkg is raised with its SHA-256 and released, and Panel Update (the installer as an update) replaces bin\php-X.Y
+  when its pin changed (sentora-version.txt holds the SHA). The page shows each version's release (sys_phpext's Windows
+  inventory: php.exe -n -r PHP_VERSION, refreshed within the hour) and says updates come with Panel Update.
 - Apache Status on Windows (2026-11-27): the installer loads mod_status only when Apache has mod_lua, and writes
   configs\apache\sentora-guard.lua (the hostdata path written in): for a site whose DocumentRoot is in hostdata it
   refuses server-status/server-info/proxy-server and [P] (filename proxy:), and allows a proxy handler only to

@@ -73,7 +73,8 @@ class module_controller extends ctrl_module
     {
         if (sys_versions::IsWindows()) {
             // (Windows: the installer's versions only; there is no sentora-php-install)
-            return '<p class="pv-sub">' . self::t('On Windows the installer adds the other versions (its -PhpVersions option, 8.4 and 8.3 by default). Each runs in the hosting account\'s own PHP service, as the account\'s own Windows account.') . '</p>';
+            return '<p class="pv-sub">' . self::t('On Windows the installer adds the other versions (its -PhpVersions option, 8.4 and 8.3 by default). Each runs in the hosting account\'s own PHP service, as the account\'s own Windows account.')
+                . ' ' . self::t('Their security releases come with the panel\'s updates (Panel Update): each Sentora release brings the newest PHP of every version, checked against its SHA-256 before it is installed.') . '</p>';
         }
         $have = sys_phpversions::Installed();
         $out = '';
@@ -98,6 +99,7 @@ class module_controller extends ctrl_module
     static function getVersionCards()
     {
         $counts = sys_phpversions::UsageCounts();
+        $inv = sys_versions::IsWindows() ? sys_phpext::Inventory() : array();
         $enabled = sys_phpversions::Enabled();
         $default = sys_phpversions::DefaultVersion();
         $used = 0;
@@ -124,7 +126,7 @@ class module_controller extends ctrl_module
                     : self::t('A step for websites whose apps are upgraded on their way to a supported PHP. It gets no security fixes: switch it on while a site needs it, then move the site on and switch it off again.')) . '</p>' : '')
                 . '<p>' . self::t($on ? 'Domains may choose it.' : 'Not offered to domains.') . ' '
                 . ($n ? ($n === 1 ? self::t('1 domain has chosen it') : str_replace('%d', (string) $n, self::t('%d domains have chosen it'))) . ($on ? '.' : ': ' . self::t($n === 1 ? 'it runs on the default until this is offered again.' : 'they run on the default until this is offered again.')) : self::t('No domain uses it.')) . '</p>'
-                . '<div class="pv-meta">' . self::Support($v) . (sys_versions::IsWindows() ? '<span>' . self::t('in the accounts\' own PHP services') . '</span>'
+                . '<div class="pv-meta">' . self::Support($v) . (sys_versions::IsWindows() ? (!empty($inv[$v]['release']) ? '<span>' . self::t('version') . ' ' . self::h($inv[$v]['release']) . '</span>' : '') . '<span>' . self::t('in the accounts\' own PHP services') . '</span>'
                     : '<span class="pv-svc ' . ($running ? 'ok' : ($on ? 'bad' : '')) . '"><i></i>sentora-php' . self::h($v) . '-fpm ' . self::t($running ? 'running' : 'stopped') . '</span>') . '</div></div>';
         }
         return $out;
