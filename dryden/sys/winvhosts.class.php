@@ -338,6 +338,8 @@ class sys_winvhosts
         self::$names = array('global_vhcustom' => 'For every website');
         $t = '# Made by the Sentora panel (sys_winvhosts) from its domains: changes here are written over at the next change.' . $nl
             . '# Your own sites go in httpd-vhosts.conf.' . $nl . $nl
+            . '# the "common" log format the sites\' logs may use (the Windows httpd.conf names only "combined")' . $nl
+            . 'LogFormat "%h %l %u %t \\"%r\\" %>s %b" common' . $nl . $nl
             . '# Let\'s Encrypt\'s check files, for every site (written by Sencrypt; plain files only)' . $nl
             . 'Alias /.well-known/acme-challenge/ "' . $acme . '.well-known/acme-challenge/"' . $nl
             . '<Directory "' . $acme . '.well-known/acme-challenge">' . $nl
