@@ -304,12 +304,15 @@ class sys_winmail
             if ($ours === null) {
                 return '';
             }
-            $args = array('accountId' => $acctId, 'destroy' => array($ours['id']));
+            // (Stalwart deletes no active script: switched off first, in a call of its own, then deleted)
+            $calls = array();
             if (!empty($ours['isActive'])) {
-                $args['onSuccessDeactivateScript'] = true;
+                $calls[] = array('SieveScript/set', (object) array('accountId' => $acctId, 'onSuccessDeactivateScript' => true), 'd');
             }
-            $r = self::Jmap($sieve, array(array('SieveScript/set', (object) $args, 's')));
-            return ($r !== null && $r[0][0] === 'SieveScript/set' && empty($r[0][1]['notDestroyed'])) ? '' : 'Stalwart refused (' . json_encode($r === null ? self::$why : $r[0]) . ')';
+            $calls[] = array('SieveScript/set', (object) array('accountId' => $acctId, 'destroy' => array($ours['id'])), 's');
+            $r = self::Jmap($sieve, $calls);
+            $last = $r !== null ? $r[count($r) - 1] : null;
+            return ($last !== null && $last[0] === 'SieveScript/set' && empty($last[1]['notDestroyed'])) ? '' : 'Stalwart refused (' . json_encode($r === null ? self::$why : $r) . ')';
         }
         if ($other) {
             return self::OWN_SCRIPT;
