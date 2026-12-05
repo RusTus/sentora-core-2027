@@ -102,6 +102,9 @@ class sys_winvhosts
             }
             sys_apachecustom::Clear('apache');
             $out[] = 'Websites: ' . substr_count($text, '<VirtualHost ') . ' site(s) written, Apache restarts: ' . self::Restart();
+            if (self::$overList) {
+                $out[] = 'Websites over their account\'s quota (its page shown): ' . implode(', ', self::$overList);
+            }
             sys_phpversions::RecordLive($text);
         }
         return $out;
@@ -151,6 +154,59 @@ class sys_winvhosts
         return $t;
     }
 
+    /** @var string[] The sites shown as over quota in the last Build(), for the daemon's log. */
+    private static $overList = array();
+
+    /**
+     * Whether an account is over its disk or bandwidth quota this month, as Linux's Apache Config decides it (a quota of
+     * 0 is no limit): the static page its sites show then.
+     *
+     * @param int $acc
+     * @return string 'diskexceeded', 'bandwidthexceeded' or '' (not over).
+     */
+    static function Over($acc)
+    {
+        static $memo = array();
+        if (!isset($memo[$acc])) {
+            $u = ctrl_users::GetUserDetail($acc);
+            $disk = (float) ctrl_users::GetQuotaUsages('diskspace', $acc);
+            $bw = (float) ctrl_users::GetQuotaUsages('bandwidth', $acc);
+            $memo[$acc] = (!empty($u['diskquota']) && $disk > (float) $u['diskquota']) ? 'diskexceeded'
+                : ((!empty($u['bandwidthquota']) && $bw > (float) $u['bandwidthquota']) ? 'bandwidthexceeded' : '');
+        }
+        return $memo[$acc];
+    }
+
+    /**
+     * Asks for the sites to be written again when an account went over its disk or bandwidth quota, or back under it
+     * (the core module's hook sets bd_diskover_in / bd_transover_in; bd_diskcheck_in / bd_transcheck_in remember what the
+     * sites show), as Linux's Apache Config does.
+     *
+     * @return string[] Lines for the daemon's log.
+     */
+    static function QuotaTrigger()
+    {
+        global $zdbh;
+        $out = array();
+        if (!sys_versions::IsWindows()) {
+            return $out;
+        }
+        $rows = $zdbh->prepare("SELECT b.bd_acc_fk, b.bd_diskover_in, b.bd_diskcheck_in, b.bd_transover_in, b.bd_transcheck_in, a.ac_user_vc
+            FROM x_bandwidth b JOIN x_accounts a ON a.ac_id_pk = b.bd_acc_fk WHERE b.bd_month_in = :m AND a.ac_deleted_ts IS NULL");
+        $rows->execute(array(':m' => date('Ym')));
+        $set = $zdbh->prepare("UPDATE x_bandwidth SET bd_diskcheck_in = :d, bd_transcheck_in = :t WHERE bd_acc_fk = :a AND bd_month_in = :m");
+        foreach ($rows->fetchAll(PDO::FETCH_ASSOC) as $r) {
+            $d = (int) $r['bd_diskover_in'];
+            $t = (int) $r['bd_transover_in'];
+            if ($d !== (int) $r['bd_diskcheck_in'] || $t !== (int) $r['bd_transcheck_in']) {
+                $set->execute(array(':d' => $d, ':t' => $t, ':a' => (int) $r['bd_acc_fk'], ':m' => date('Ym')));
+                $zdbh->exec("UPDATE x_settings SET so_value_tx = 'true' WHERE so_name_vc = 'apache_changed'");
+                $out[] = 'Websites: ' . $r['ac_user_vc'] . ' is ' . ($d || $t ? 'over' : 'back under') . ' its ' . ($d || !$t ? 'disk' : 'bandwidth') . ' quota: its sites are written again';
+            }
+        }
+        return $out;
+    }
+
     /**
      * The vhosts file.
      *
@@ -159,6 +215,7 @@ class sys_winvhosts
     static function Build()
     {
         global $zdbh;
+        self::$overList = array();
         $nl = "\r\n";
         $hosted = self::Fwd(ctrl_options::GetSystemOption('hosted_dir'));
         $static = self::Fwd(ctrl_options::GetSystemOption('static_dir'));
@@ -173,6 +230,8 @@ class sys_winvhosts
         $index = trim((string) ctrl_options::GetSystemOption('dir_index'));
         $index = preg_match('/^DirectoryIndex( [A-Za-z0-9._-]+)+$/', $index) ? '    ' . $index . $nl : '';
         $format = (string) ctrl_options::GetSystemOption('access_log_format') === 'common' ? 'common' : 'combined';
+        // (each site's bytes sent, for its owner's bandwidth figure: the core module's hook reads and empties it)
+        $bwFormat = (string) ctrl_options::GetSystemOption('bandwidth_log_format') === 'combined' ? 'combined' : 'common';
         $every = self::Custom('global_vhcustom', (string) ctrl_options::GetSystemOption('global_vhcustom'), $nl);
         self::$names = array('global_vhcustom' => 'For every website');
         $t = '# Made by the Sentora panel (sys_winvhosts) from its domains: changes here are written over at the next change.' . $nl
@@ -200,7 +259,13 @@ class sys_winvhosts
                 continue;
             }
             $enabled = (int) $v['vh_enabled_in'] === 1 && ($allowDisabled || ctrl_users::CheckUserEnabled($v['ac_id_pk']));
-            if (!$enabled) {
+            // (an account over its disk or bandwidth quota: its sites show the static page saying so, as on Linux)
+            $over = ($enabled && (int) $v['vh_type_in'] !== 3) ? self::Over((int) $v['ac_id_pk']) : '';
+            if ($over !== '') {
+                self::$overList[] = $name . ' (' . $user . ', ' . ($over === 'diskexceeded' ? 'disk' : 'bandwidth') . ')';
+                $enabled = false;
+                $root = $static . $over;
+            } elseif (!$enabled) {
                 $root = $static . 'disabled';
             } elseif ((int) $v['vh_type_in'] === 3) {
                 $root = rtrim($parking, '/');
@@ -221,6 +286,7 @@ class sys_winvhosts
             $body = '    DocumentRoot "' . rtrim($root, '/') . '"' . $nl . $index . $phpLine
                 . '    ErrorLog "' . $logs . 'domains/' . $user . '/' . $name . '-error.log"' . $nl
                 . '    CustomLog "' . $logs . 'domains/' . $user . '/' . $name . '-access.log" ' . $format . $nl
+                . '    CustomLog "' . $logs . 'domains/' . $user . '/' . $name . '-bandwidth.log" ' . $bwFormat . $nl
                 . self::ErrorPages($hosted . $user . '/public_html' . $dir, $enabled && (int) $v['vh_type_in'] !== 3)
                 . ($enabled ? $every . self::Custom($key, (string) $v['vh_custom_tx'], $nl) : '');
             $cert = self::Cert($v['vh_ssl_tx'], $user);

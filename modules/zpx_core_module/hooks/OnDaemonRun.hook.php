@@ -10,7 +10,7 @@
  * @package Sentora
  * @license GPL-3.0 https://www.gnu.org/licenses/gpl-3.0.html
  *
- * Updated by RusTus, 2026-11-06
+ * Updated by RusTus, 2026-12-05
  */
 
 global $zdbh;
@@ -20,6 +20,15 @@ global $zdbh;
  */
 $userssql = $zdbh->query("SELECT ac_id_pk, ac_user_vc FROM x_accounts WHERE ac_deleted_ts IS NULL");
 echo fs_filehandler::NewLine() . "START Calculating disk Usage for all client accounts.." . fs_filehandler::NewLine();
+// (Windows: Stalwart keeps all mail in one store; each domain's share is asked for once per run)
+$winMail = null;
+if (sys_versions::IsWindows() && strtolower((string) ctrl_options::GetSystemOption('mail_api')) !== '') {
+    $winMail = sys_winmail::UsedByDomain();
+    if ($winMail === null) {
+        echo "Mail sizes: not read from Stalwart (" . sys_winmail::$why . "); mail is left out of the disk usage this run" . fs_filehandler::NewLine();
+        $winMail = array();
+    }
+}
 while ($userdir = $userssql->fetch()) {
     $homedirectory = ctrl_options::GetSystemOption('hosted_dir') . $userdir['ac_user_vc'];
     // Mail counts toward the disk quota too: Dovecot keeps each domain's mail in
@@ -34,6 +43,11 @@ while ($userdir = $userssql->fetch()) {
     while ($usermaildir = $usersmail->fetch()) {
         // a domain name only, never a path
         if (!preg_match('/^[A-Za-z0-9][A-Za-z0-9.-]*$/', (string) $usermaildir['vh_name_vc']) || strpos((string) $usermaildir['vh_name_vc'], '..') !== false) {
+            continue;
+        }
+        if ($winMail !== null) {
+            $d = strtolower((string) $usermaildir['vh_name_vc']);
+            $sumzero += isset($winMail[$d]) ? $winMail[$d] : 0;
             continue;
         }
         $maildirectory = "/var/sentora/vmail/" . $usermaildir['vh_name_vc'];
@@ -73,7 +87,8 @@ while ($userdir = $userssql->fetch()) {
     $numrows->execute();
     $checksize = $numrows->fetch();
     
-    if ($checksize['bd_diskamount_bi'] > $currentuser['diskquota']) {
+    // (a quota of 0 is no limit: such an account is never over it)
+    if ((float) $currentuser['diskquota'] > 0 && $checksize['bd_diskamount_bi'] > $currentuser['diskquota']) {
         $updatesql = $zdbh->prepare("UPDATE x_bandwidth SET bd_diskover_in = 1 WHERE bd_acc_fk =:ac_id_pk AND bd_month_in = :date");
         $updatesql->bindParam(':ac_id_pk', $userdir['ac_id_pk']);
         $updatesql->bindParam(':date', $date);
@@ -131,7 +146,7 @@ if ($checksql['total'] > 0) {
         $numrows->execute();
         $checksize = $numrows->fetch();
         
-        if ($checksize['bd_transamount_bi'] > $domainowner['bandwidthquota']) {
+        if ((float) $domainowner['bandwidthquota'] > 0 && $checksize['bd_transamount_bi'] > $domainowner['bandwidthquota']) {
             $updatesql = $zdbh->prepare("UPDATE x_bandwidth SET bd_transover_in = 1 WHERE bd_acc_fk = :vh_acc_fk AND bd_month_in = :date");
             $updatesql->bindParam(':vh_acc_fk', $domain['vh_acc_fk']);
             $updatesql->bindParam(':date', $date);

@@ -648,6 +648,67 @@ class sys_winmail
         return self::$acct === null ? 'Mail: Stalwart does not answer (' . $code . '): nothing changed' : '';
     }
 
+    /**
+     * The mail each domain holds on Windows, for the disk quota (Linux adds up /var/sentora/vmail/<domain>/): Stalwart
+     * keeps all mail in one store, so each mailbox's own figure is asked for (JMAP Quota/get, RFC 9425, in the
+     * mailbox's own JMAP account, which the administrator may read), the largest "octets" figure of each mailbox.
+     *
+     * @return array<string, int>|null Domain => bytes; null when Stalwart could not be asked (self::$why says why).
+     */
+    static function UsedByDomain()
+    {
+        $why = self::Connect();
+        if ($why !== '') {
+            self::$why = $why;
+            return null;
+        }
+        $r = self::Call('x:Account/get', array('properties' => array('name', 'emailAddress')));
+        if ($r === null) {
+            return null;
+        }
+        $boxes = array();
+        foreach ((array) (isset($r['list']) ? $r['list'] : array()) as $x) {
+            $a = strtolower((string) (isset($x['emailAddress']) ? $x['emailAddress'] : ''));
+            if (strpos($a, '@') !== false && isset($x['id'])) {
+                $boxes[(string) $x['id']] = substr($a, strpos($a, '@') + 1);
+            }
+        }
+        $used = array();
+        $asked = $answered = 0;
+        $using = array('urn:ietf:params:jmap:core', 'urn:ietf:params:jmap:quota');
+        // (50 mailboxes per request: one call each)
+        foreach (array_chunk($boxes, 50, true) as $part) {
+            $calls = array();
+            foreach (array_keys($part) as $i => $id) {
+                $calls[] = array('Quota/get', (object) array('accountId' => (string) $id), 'q' . $i);
+            }
+            $resp = self::Jmap($using, $calls);
+            if ($resp === null) {
+                return null;
+            }
+            $ids = array_keys($part);
+            $asked += count($ids);
+            foreach ($resp as $one) {
+                if (is_array($one) && $one[0] === 'error') {
+                    self::$why = 'Stalwart refused Quota/get (' . substr(json_encode($one[1]), 0, 200) . ')';
+                }
+                if (!is_array($one) || $one[0] !== 'Quota/get' || !preg_match('/^q([0-9]+)$/', (string) $one[2], $m) || !isset($ids[(int) $m[1]])) {
+                    continue;
+                }
+                $n = 0;
+                foreach ((array) (isset($one[1]['list']) ? $one[1]['list'] : array()) as $q) {
+                    if (isset($q['used']) && (!isset($q['resourceType']) || $q['resourceType'] === 'octets')) {
+                        $n = max($n, (int) $q['used']);
+                    }
+                }
+                $d = $part[$ids[(int) $m[1]]];
+                $used[$d] = (isset($used[$d]) ? $used[$d] : 0) + $n;
+                $answered++;
+            }
+        }
+        return ($asked > 0 && $answered === 0) ? null : $used;
+    }
+
     /** What Mail Config last applied on Windows (root's jobs only). */
     const CONFIG_STATE = '/var/lib/sentora/phpaccounts/mail-config.json';
 

@@ -359,6 +359,10 @@ class fs_director {
             while (($file = readdir($handle)) !== false) {
                 $path = $directory . '/' . $file;
                 if ($file != '.' && $file != '..') {
+                    // (a link or Windows junction is not followed: it would count another folder's files, or loop)
+                    if (is_link($path) || self::IsJunction($path)) {
+                        continue;
+                    }
                     if (is_file($path)) {
                         $size += filesize($path);
                     } elseif (is_dir($path)) {
@@ -376,6 +380,23 @@ class fs_director {
         } else {
             return false;
         }
+    }
+
+    /**
+     * Whether a folder on Windows is a junction (or other reparse point leading elsewhere): its real path is not where
+     * it stands. Always false on Linux (links there are found with is_link()).
+     *
+     * @param string $path
+     * @return bool
+     */
+    static function IsJunction($path) {
+        if (DIRECTORY_SEPARATOR !== '\\' || !is_dir($path)) {
+            return false;
+        }
+        // (on Windows a junction is a folder whose real path is not where it stands)
+        $real = realpath($path);
+        $here = realpath(dirname($path));
+        return $real === false || $here === false || strcasecmp(rtrim(str_replace('/', '\\', $real), '\\'), rtrim(str_replace('/', '\\', $here), '\\') . '\\' . basename($path)) !== 0;
     }
 
     /**
