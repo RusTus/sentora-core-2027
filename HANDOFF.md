@@ -798,7 +798,8 @@ account is refused (403), php_admin_flag engine Off (a .htaccess can not hand fi
 CGI, AllowOverride AuthConfig FileInfo Indexes Limit Options=Indexes,MultiViews,SymLinksIfOwnerMatch, Options
 +SymLinksIfOwnerMatch: a junction an account makes into another's folder is not followed (403). Trade-off to look at: a
 site's .htaccess with "Options +FollowSymLinks" (Drupal's, some Laravel ones) now gets a 500; whether FollowSymLinks may be
-allowed again without the junction leading in is not tested yet. The installer rebuilds every account on each run (keys
+allowed again without the junction leading in is not tested yet. View Site Logs (user_logviewer getSiteHints) explains it to the client on Windows too since 2026-12-05 (its path
+check now takes Windows paths; no "ask your host" there, as no switch exists); the Windows test checks the 500, the explanation and the fix. The installer rebuilds every account on each run (keys
 kept) and update/repair stop their services while PHP is replaced; uninstall removes them and the group. Next: the panel
 makes and removes the accounts through SentoraZsudo (a "phpaccount add/remove NAME" action) when a client is made or
 deleted.
@@ -1084,7 +1085,8 @@ DNS, FTP, mailboxes and cron on Windows (2026-11-25, tested in the Windows insta
   another account's task and paths outside refused, a link on the way refused, the time limit gives 124). Windows test:
   the list read, zGod installed and its page loads, Visitor Stats refused; QuickFig saves DISALLOW_FILE_EDIT into a site's
   wp-config.php and sets aside a planted junction; Apps installs WordPress into a domain's folder through its page (served,
-  wp-config.php owned by the account's PHP; served again after a MySQL restart) and removes it (folder and database gone).
+  wp-config.php owned by the account's PHP; served again after a MySQL restart) and removes it (folder and database gone); OpenCart
+  the same way since 2026-12-05 (made safe, shop and renamed admin served, removed with its storage folder and database).
   WordPress's install checks the database first and says MySQL's own reason. A trace of the worker's commands (each
   command, exit code and output size) is switched on by an empty file tmp\apps-trace in the account's folder.
 - Windows, MySQL's public key (2026-12-04): MySQL 8.4's caching_sha2_password needs it (or TLS) for a user's first login

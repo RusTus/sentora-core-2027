@@ -138,6 +138,9 @@ class module_controller extends ctrl_module
 		if ($home === false) {
 			return '';
 		}
+		// (Windows: realpath gives back slashes, Apache's log forward ones with the drive letter)
+		$win = sys_versions::IsWindows();
+		$home = rtrim(str_replace('\\', '/', $home), '/');
 		$out = '';
 		foreach (self::Domains() as $d) {
 			$log = self::LogPath($currentuser['username'], $d['name'], 'error');
@@ -152,14 +155,15 @@ class module_controller extends ctrl_module
 			fseek($fh, max(0, $size - 262144));
 			$tail = (string) fread($fh, 262144);
 			fclose($fh);
-			if (!preg_match_all('#(/[^\s:]+/\.htaccess): Option (?:FollowSymLinks|All) not allowed here#', $tail, $m)) {
+			if (!preg_match_all('#((?:[A-Za-z]:)?/[^\s:]+/\.htaccess): Option (?:FollowSymLinks|All) not allowed here#', $tail, $m)) {
 				continue;
 			}
 			$files = array();
 			foreach (array_unique($m[1]) as $file) {
 				// (the log can hold any text a site writes: only a real file in the account's own folder)
 				$real = realpath($file);
-				if ($real === false || strpos($real, $home . '/') !== 0 || is_link($file)) {
+				$real = ($real === false) ? false : str_replace('\\', '/', $real);
+				if ($real === false || strpos($win ? strtolower($real) : $real, $win ? strtolower($home) . '/' : $home . '/') !== 0 || is_link($file)) {
 					continue;
 				}
 				if (preg_match('/^\s*Options\s+(?:.*\s)?[+]?(?:FollowSymLinks|All)(?:\s|$)/mi', (string) @file_get_contents($real, false, null, 0, 65536))) {
@@ -168,7 +172,9 @@ class module_controller extends ctrl_module
 			}
 			foreach ($files as $file) {
 				$out .= ui_sysmessage::shout(
-					str_replace('%s', '<code>' . self::h($file) . '</code>', self::t('Its file %s has the line "Options +FollowSymLinks", which this server does not allow, because it would let one website read the files of another. Change that line to "Options +SymLinksIfOwnerMatch" (in File Manager): it works the same for your site. If the site still does not work, ask your host: they can allow it for this domain while the site is moved.')),
+					str_replace('%s', '<code>' . self::h($file) . '</code>', $win
+						? self::t('Its file %s has the line "Options +FollowSymLinks", which this server does not allow, because it would let one website read the files of another. Change that line to "Options +SymLinksIfOwnerMatch" (in File Manager): it works the same for your site.')
+						: self::t('Its file %s has the line "Options +FollowSymLinks", which this server does not allow, because it would let one website read the files of another. Change that line to "Options +SymLinksIfOwnerMatch" (in File Manager): it works the same for your site. If the site still does not work, ask your host: they can allow it for this domain while the site is moved.')),
 					'zannounceerror',
 					str_replace('%s', self::h($d['name']), self::t('Your website %s gives error 500 (Internal Server Error)')),
 					false);
