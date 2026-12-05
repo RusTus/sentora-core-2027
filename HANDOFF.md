@@ -180,7 +180,7 @@ before publishing a change; `run.sh <unzipped module folder>` tests a working co
   and a newer Stripe-Version wait for it); invoice filter/paging when a seller's list gets long; VAT ID check (VIES) by
   the panel (the seller checks for now).
 
-## Web Hardening (add-on, sentora-repo/php_hardening.zpp, 106, administrators; folder php_hardening, was "PHP Hardening")
+## Web Hardening (add-on, sentora-repo/php_hardening.zpp, 108, administrators; folder php_hardening, was "PHP Hardening")
 
 two guards, each off / watch only / on. **ModSecurity:** the installers install it switched off (settings modsec_*; the core's `etc/modsecurity/coreruleset` is OWASP CRS 4.25.2 LTS, updated with `.github/scripts/update-crs.sh`; Sentora's httpd.conf includes modsec_conf_dir); the add-on's daemon writes `sentora-web-hardening.conf` there (`ph_modsec::Conf`), tests Apache, reloads, rolls back; the panel's own host is always DetectionOnly (106: ModSecurity 2.9.8+ refuses form data over SecRequestBodyNoFilesLimit even in DetectionOnly, so watch only uses 12.5 MB and the panel's hosts skip bodies over 128 KB); what it caught comes from the audit log (parts AHZ). The install test switches it on through the add-on and requires 403s for attacks (`.github/scripts/modsec-test.sh`). **Snuffleupagus:** the PHP bundles carry it switched off; Actions > PHP bundles also builds it for each system's own PHP (on the release, in php-bundles.json under `snuffleupagus`); rules in `ph::Catalog()`; the daemon writes 90-sentora-php-hardening.ini and the rules into that PHP's own scan dir, tries PHP with them first, reloads, puts back on failure; what it caught comes from `journalctl -t snuffleupagus`. Not used: read-only-exec (sites own their files) and anything needing a secret key (the rules file is world-readable). Tried on the owner's AlmaLinux panel (2026-11-12, both guards, checked out OK); the ModSecurity part is also tested by the install test; Snuffleupagus builds for every system's own PHP are on the `current` release (alma10 8.3, debian13 8.4, ubuntu26.04 and fedora45 8.5; checked 2026-11-11), so it can be tried now. What it caught (102-103): `assets/ph.js` + `code/caught.php` (module_controller::Feed: list pages before/after an id with filters q/kind/act/guard via ph::Where, or stats=1&days via ph::Stats); every line has ca_kind_vc (ph::KindOf: CRS families / Snuffleupagus feature), daily counts in x_ph_daily (400 days), list keeps 5000; Look now = zsudo daemon-run once a minute. The panel's own names (ph_modsec::PanelHosts: sentora_domain + Branding addresses) and requests to a bare IP are DetectionOnly. ModSecurity 2 writes zones as "--0600" (Entries fixes it). Tests: `tests/php_hardening/run.sh` (real Snuffleupagus, fake PHP-FPMs and Apache).
 - **107 Bans and Flood protection** (owner, 2026-11-23: "mod evasive" and a way to see and change fail2ban's bans; the
@@ -202,6 +202,20 @@ two guards, each off / watch only / on. **ModSecurity:** the installers install 
   fail2ban; with a real one on the machine also fail2ban-regex and -t; the Add-ons workflow installs fail2ban);
   .github/scripts/modsec-test.sh (install test, real panels, five systems): hand ban and unban, a real flood from an
   address on the box banned, the jail gone when switched off, no SELinux refusals, remove takes the jails away.
+- **108 Windows** (2026-12-05). ModSecurity: the Windows installer unpacks Apache Lounge's mod_security-2.9.15 (SHA-256
+  pinned; mod_security2.so to modules, yajl.dll to bin), makes configs\apache\modsecurity.d (httpd.conf IncludeOptional,
+  quoted) and data\modsecurity, loads mod_reqtimeout, and sets modsec_module, modsec_unique_id_module, modsec_conf_dir,
+  modsec_data_dir, apache_log_dir. ph_modsec tests with `httpd -t -f`, lists modules with `httpd -M`, reloads through
+  sys_winvhosts::Restart (zsudo graceful) and waits for `sc query` RUNNING; no chown. Snuffleupagus is not on Windows
+  (ph::Versions() is empty; the page says "Not on Windows"). Bans: `code/winbans.php` (ph_winbans) instead of fail2ban:
+  inbound block rules "Sentora Web Hardening bans" (netsh, 150 addresses a rule, rewritten when the list changes or the
+  rules went missing; only netsh's exit codes are read, its words are translated); Windows Firewall on = no profile with
+  Enabled False (PowerShell). Flood: the scheduled task "Sentora Web Hardening" (SYSTEM, every minute, made and taken
+  away by the daemon; code/winflood.php, CLI only) reads log_dir/domains/*/*-access.log from where it stopped (wflood_pos),
+  counts per address and minute (static files left out), bans for the chosen minutes; a MySQL GET_LOCK keeps it and the
+  daemon apart. Never ban: 127.0.0.1/8, ::1, server_ip and the list. Tests: tests/php_hardening/winbans.php (fake netsh,
+  schtasks, PowerShell, httpd; 35 checks, run by bans.sh) and the Windows Server test (ModSecurity 403s and off again,
+  hand ban/unban as a firewall rule, a real 45-line flood banned by the task, all gone when switched off).
 
 ## zGod (add-on, sentora-repo/zgod.zpp, 100, administrators; owner's request 2026-11-23)
 The owner's zGod for ZPanel (2011, admin/zGod) written again: the panel's tables read across every account and reseller
@@ -1080,7 +1094,7 @@ DNS, FTP, mailboxes and cron on Windows (2026-11-25, tested in the Windows insta
   fence (not a secret); existing servers get it when the installer runs again (sentora-update).
 - Still Linux-only, each needing its own Windows way (2026-11-25): PHP updates per version (a new installer brings new
   builds), GoAccess (no native Windows build; Matomo is there), add-ons not yet checked for Windows
-  (left: Log Forwarder, Web Hardening, Visitor Stats, Webalizer: each uses Linux
+  (left: Log Forwarder, Visitor Stats, Webalizer: each uses Linux; Web Hardening 108 is ready, without Snuffleupagus
   tools, users or paths).
 Where Windows lives (owner, 2026-11-25): the native installer moved from RusTus/sentora-windows-2027 (left with a note) to
 sentora-installers-2027/windows/server (install-zpanel-stack.ps1; install-web-stack.ps1 = the same file with
