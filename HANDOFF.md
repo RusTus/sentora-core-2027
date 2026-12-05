@@ -957,8 +957,14 @@ DNS, FTP, mailboxes and cron on Windows (2026-11-25, tested in the Windows insta
   service's state, the system's name); Apache's account reads that folder only. stats.php hands it on and picks the panel's
   services by the names in the settings (apache_sn, db_service, ftp_service, bind_service, mail_service, clamd_service; the
   installer now sets db_service, mail_service, clamd_service, freshclam_service). "Load" is the processor queue length
-  (Windows has no load average). The daemon's alerts use the same figures (disks, stopped services); the Hardening card is
-  Linux's and hidden on Windows. The panel's PHP gets no access to Windows' counters (no COM): less to misuse.
+  (Windows has no load average). The daemon's alerts use the same figures (disks, stopped services); the Hardening card has
+  Windows' own checks (2026-12-05): bin/sentora-hardening-win.php (SYSTEM, started by the daemon hourly or when "Run the
+  check now" left /var/lib/sentora/tmp/hardening-request; one read-only PowerShell run) writes monitor\hardening.json and
+  hardening-history.json (90), read by code/hardening.php. Sections: Windows Firewall; listening ports (MySQL, Stalwart's
+  admin API, ClamAV and the accounts' php-cgi on loopback only); Remote Desktop (NLA), SMB1; Guest, Administrator,
+  password length, lockout, UAC; last update, pending reboot, Defender, time sync; TLS, the panel's certificate, the
+  settings folder's rights, ModSecurity (Web Hardening's x_ph_settings ms:mode); off-server backup, BitLocker. The test
+  presses the button and checks the report (all sections, ports on loopback). The panel's PHP gets no access to Windows' counters (no COM): less to misuse.
 - Site Health (2026-11-25): on Windows the daemon (SYSTEM) counts as root for its hourly check; its JSON is written as on
   Linux (tempnam's backslash path compared by real path, no chgrp), old account files found with scandir; the installer
   lets Apache's account read data\sentora\sitehealth.

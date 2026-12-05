@@ -34,8 +34,10 @@ $read = function ($f) {
     $j = json_decode((string) @file_get_contents($f), true);
     return is_array($j) ? $j : null;
 };
-$report = $read('/var/sentora/logs/hardening.json');
-$history = $read('/var/sentora/logs/hardening-history.json');
+// (Windows: bin/sentora-hardening-win.php writes them into the state folder's monitor\)
+$dir = sys_versions::IsWindows() ? '/var/lib/sentora/monitor/' : '/var/sentora/logs/';
+$report = $read($dir . 'hardening.json');
+$history = $read($dir . 'hardening-history.json');
 echo json_encode(array(
     'report' => $report,
     'history' => is_array($history) ? array_values($history) : array(),

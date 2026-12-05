@@ -365,6 +365,21 @@ function SentoraExpiringCertificates($days)
  */
 function SentoraHardeningQueue()
 {
+    if (sys_versions::IsWindows()) {
+        // (Windows: the daemon runs as SYSTEM; bin/sentora-hardening-win.php is started beside it, hourly or when
+        // the card's button left its request file, and removes that file when it is done)
+        $req = '/var/lib/sentora/tmp/hardening-request';
+        clearstatcache();
+        $age = is_file('/var/lib/sentora/monitor/hardening.json') ? time() - (int) filemtime('/var/lib/sentora/monitor/hardening.json') : PHP_INT_MAX;
+        $bin = str_replace('/', '\\', rtrim(str_replace('\\', '/', (string) ctrl_options::GetSystemOption('sentora_root')), '/') . '/bin/sentora-hardening-win.php');
+        if (($age < 3600 && !is_file($req)) || !is_file($bin)) {
+            return;
+        }
+        $log = str_replace('/', '\\', rtrim(str_replace('\\', '/', (string) ctrl_options::GetSystemOption('log_dir')), '/') . '/panel/hardening.log');
+        pclose(popen('start "" /B cmd.exe /c ""' . PHP_BINARY . '" -q "' . $bin . '" > "' . $log . '" 2>&1"', 'r'));
+        echo 'Server Monitor: hardening check started' . fs_filehandler::NewLine();
+        return;
+    }
     if (!function_exists('posix_geteuid') || posix_geteuid() !== 0) {
         return;
     }

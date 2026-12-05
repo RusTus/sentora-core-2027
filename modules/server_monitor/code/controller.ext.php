@@ -39,13 +39,27 @@ class module_controller extends ctrl_module
     }
 
     /**
-     * Whether the Hardening card is shown (<% if Hardening %>): its checks are Linux's (SSH, kernel, firewall).
+     * Whether the Hardening card is shown (<% if Hardening %>): on every system (Windows has its own checks,
+     * bin/sentora-hardening-win.php).
      *
      * @return bool
      */
     static function getHardening()
     {
-        return !sys_versions::IsWindows();
+        return true;
+    }
+
+    /**
+     * Template value <@ HardeningIntro @>: what the check looks at, on this system.
+     *
+     * @return string The HTML.
+     */
+    static function getHardeningIntro()
+    {
+        $t = sys_versions::IsWindows()
+            ? 'Sentora\'s own check of this server: Windows Firewall, listening ports, Remote Desktop and file sharing, accounts and passwords, updates, antivirus and time, TLS and the panel, backups. OK counts 1 point, a warning half, a failure none.'
+            : 'Sentora\'s own check of this server: services, SELinux or AppArmor, file permissions, accounts, SSH, the kernel, TLS, mail, DNS and the database. OK counts 1 point, a warning half, a failure none.';
+        return htmlspecialchars(ui_language::translate($t), ENT_QUOTES, 'UTF-8');
     }
 
     /**
@@ -65,8 +79,8 @@ class module_controller extends ctrl_module
     }
 
     /**
-     * Action: ask root to run the check now (zsudo hardening-check, through its queue); the card shows
-     * "checking" until the new report is there.
+     * Action: ask root to run the check now (zsudo hardening-check, through its queue; on Windows a request file
+     * the daemon, run at once through zsudo, picks up); the card shows "checking" until the new report is there.
      *
      * @return void
      */
@@ -75,6 +89,14 @@ class module_controller extends ctrl_module
         runtime_csfr::Protect();
         if (!self::Admin()) {
             return;
+        }
+        if (sys_versions::IsWindows()) {
+            if (@touch('/var/lib/sentora/tmp/hardening-request')) {
+                $_SESSION['sm_hard_asked'] = time();
+                sys_winphp::Soon();
+            }
+            header('Location: ./?module=server_monitor#sm-hard');
+            exit;
         }
         $zsudo = (string) ctrl_options::GetSystemOption('zsudo');
         if ($zsudo !== '' && sys_versions::CanRun($zsudo) && function_exists('exec')) {
