@@ -601,6 +601,25 @@ the node (https://<node>/, `sentora-elk-node kibana-from` limits who reaches it)
   log (the current file, .1 and .2.gz: about three weeks; logrotate weekly, rotate 2) over the panel's certificate; each
   visit keeps its own date; lines from after the pairing time (already sent live) are left out; a mark in
   /var/lib/sentora/elk/imported-<site> stops a second run unless --again. Tried on the test panel.
+- **Log Forwarder 218 on Windows** (2026-12-05, Win 7): no rsyslog there, so the module follows the files itself
+  (`code/win.php`, class lf_win; `code/winship.php`). The daemon (SYSTEM) writes spool\plan.json in
+  \var\lib\sentora\logforward (what to follow, where to send) and keeps the scheduled task "Sentora Log Forwarder" (SYSTEM,
+  every minute, the way Web Hardening's flood task is made) while there is something to send. The task reads each file's
+  new whole lines every second for 55 s, writes each line as it will be sent into a queue per destination (spool\<id>.q,
+  spool\elk.q: 100 MB client, 1 GB administrator, as rsyslog's) and sends the queues over TLS (stream_socket_client:
+  the destination's own CA or openssl.cafile; the Elk node: the panel's certificate, the node's authority pinned); a
+  receiver that is away gets the lines when it answers (tried again after 30 s), at least once. Lines as on Linux (RFC
+  5424 with sentora@32473, octet-counted or one per line; JSON lines for the node). A file is known by its creation time
+  (Windows' ctime): a new file under the name is read from its start; a file seen first is followed from its end; Stalwart's
+  daily logs as `stalwart.log*` (a new day's file from its start). spool, ca and \var\lib\sentora\elk-keys (the panel's
+  key, made with PHP's OpenSSL, EC P-256, clientAuth) are Administrators' and SYSTEM's only (icacls); Apache's account
+  reads the state folders (status.json). Server logs offered on Windows: Stalwart's mail log, panel logins, panel
+  requests and errors (logs\apache\panel-*.log), SFTPGo, CoreDNS; the Elk node gets them as mail-stalwart, ftp-sftpgo
+  and dns-coredns (the node keeps them unparsed until its rules read them). Server health on Windows from Server Monitor's
+  winstats.json (no mail queue figure). Tried here against TLS receivers (both framings, a line written in two parts, a
+  wrong name refused, the queue kept while the receiver was away and sent when it came back, the Elk node's mTLS with the
+  PHP-made certificate); the Windows test installs it, a destination with its own CA, and checks the website's lines
+  arrive as syslog, the task runs as SYSTEM and the folders are closed.
 - Later (ask first): the node on Debian/AlmaLinux/Fedora; the Docker and backup nodes sending too; per-client Kibana;
   Let's Encrypt for Kibana.
 
@@ -830,7 +849,8 @@ account is refused (403), php_admin_flag engine Off (a .htaccess can not hand fi
 CGI, AllowOverride AuthConfig FileInfo Indexes Limit Options=Indexes,MultiViews,SymLinksIfOwnerMatch, Options
 +SymLinksIfOwnerMatch: a junction an account makes into another's folder is not followed (403). Trade-off to look at: a
 site's .htaccess with "Options +FollowSymLinks" (Drupal's, some Laravel ones) now gets a 500; whether FollowSymLinks may be
-allowed again without the junction leading in is not tested yet. View Site Logs (user_logviewer getSiteHints) explains it to the client on Windows too since 2026-12-05 (its path
+allowed again without the junction leading in: decided no (2026-12-05, Win 9): Apache on Windows can not tell a junction's
+owner, so FollowSymLinks would let one account's junction serve another account's files; it stays refused. View Site Logs (user_logviewer getSiteHints) explains it to the client on Windows too since 2026-12-05 (its path
 check now takes Windows paths; no "ask your host" there, as no switch exists); the Windows test checks the 500, the explanation and the fix. The installer rebuilds every account on each run (keys
 kept) and update/repair stop their services while PHP is replaced; uninstall removes them and the group. Next: the panel
 makes and removes the accounts through SentoraZsudo (a "phpaccount add/remove NAME" action) when a client is made or
@@ -840,6 +860,12 @@ The panel part (2026-11-24, tested in the Windows install test, also after the r
 account can not: the panel test checks it) and, when the list changed or once a day, asks SentoraZsudo for "phpaccount-sync"
 (no names in the request); phpaccount.ps1 sync gives each listed account its PHP and removes only the accounts the panel
 made ("panel": true in their saved settings; ones added by hand stay), then one gentle Apache restart (httpd -k restart).
+How many PHP processes each account keeps (2026-12-05, Win 9): Apache Config's "PHP processes per account" on Windows
+(setting php_win_processes, 1 to 16, 3 when not set; made by sys_winphp::Processes when missing). sys_winphp::Sync writes it
+as the first line of wanted.txt ("#processes N"; a phpaccount.ps1 from before 2027.115 skips a # line); sync gives new
+accounts that many and rebuilds the panel's accounts whose number differs (ports and pool); an account added by hand with
+-Processes keeps its own. The Windows test sets 5, checks zadmin's saved settings and pool have 5 and the site answers,
+then sets 3 again.
 Making or deleting a client in Manage Clients only asks for a daemon run (sys_winphp::Soon), so a page can not name an
 account to add or remove. Every live account gets one, zadmin too. Names: the panel's user names (a-z, 0-9, -, 1-63).
 Installers: install-web-stack.ps1 is install-zpanel-stack.ps1 with $Edition = 'stack' (Apache, PHP and MySQL only, nothing

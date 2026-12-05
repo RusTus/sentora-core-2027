@@ -51,6 +51,27 @@ class sys_winphp
     }
 
     /**
+     * How many PHP processes each hosting account keeps (Apache Config, setting php_win_processes: 1 to 16, 3 when not
+     * set; each answers one request at a time, about 25 MB each). The setting is made when it is not there yet.
+     *
+     * @return int
+     */
+    static function Processes()
+    {
+        global $zdbh;
+        $q = $zdbh->prepare("SELECT so_value_tx FROM x_settings WHERE so_name_vc = 'php_win_processes'");
+        $q->execute();
+        $v = $q->fetchColumn();
+        if ($v === false) {
+            $zdbh->exec("INSERT INTO x_settings (so_name_vc, so_cleanname_vc, so_value_tx, so_defvalues_tx, so_desc_tx, so_module_vc, so_usereditable_en)
+                VALUES ('php_win_processes', 'PHP processes per account', '3', NULL, 'How many PHP processes each hosting account keeps running (1 to 16): each answers one request at a time and uses about 25 MB.', 'Apache Config', 'true')");
+            return 3;
+        }
+        $n = (int) $v;
+        return $n >= 1 && $n <= 16 ? $n : 3;
+    }
+
+    /**
      * The daemon's part: write the live accounts' names; when they changed (or once a day), ask for the sync.
      *
      * @return string What was done, for the daemon's log.
@@ -79,7 +100,8 @@ class sys_winphp
             $names[$n] = $n . ($v ? ' ' . implode(',', $v) : '');
         }
         ksort($names);
-        $text = implode("\r\n", $names) . "\r\n";
+        // (first the number of PHP processes each account keeps; a phpaccount.ps1 from before 2027.115 skips the line)
+        $text = '#processes ' . self::Processes() . "\r\n" . implode("\r\n", $names) . "\r\n";
         $file = self::DIR . '/wanted.txt';
         $stamp = self::DIR . '/asked';
         $same = is_file($file) && (string) @file_get_contents($file) === $text;

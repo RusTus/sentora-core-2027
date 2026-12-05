@@ -108,6 +108,7 @@ class module_controller extends ctrl_module
             'openbase_temp' => array('section' => $p, 'label' => 'Temporary folder', 'help' => 'Also open to PHP under open_basedir.', 'type' => 'text') + $path,
             'upload_temp_dir' => array('section' => $p, 'label' => 'Upload folder', 'help' => 'Where uploads wait while they arrive.', 'type' => 'text') + $path,
             'php_pool_children' => array('section' => $p, 'label' => 'PHP processes per account', 'help' => 'The most PHP requests one account can run at once. Each account has its own pool.', 'type' => 'number', 'min' => 1, 'max' => 200),
+            'php_win_processes' => array('section' => $p, 'label' => 'PHP processes per account', 'help' => 'How many PHP processes each hosting account keeps running: each answers one request at a time and uses about 25 MB.', 'type' => 'number', 'min' => 1, 'max' => 16),
             'shared_domains' => array('section' => $d, 'label' => 'Shared domains', 'help' => 'Domains several accounts may use sub-domains of (dynamic DNS services), separated by commas.', 'type' => 'text', 'empty' => true,
                 'pattern' => '/^[a-z0-9.-]+( *, *[a-z0-9.-]+)*$/i', 'pattern_help' => 'Names separated by commas, such as: no-ip,dyndns'),
             'apache_backup' => array('section' => $d, 'label' => 'Back up the configuration', 'help' => 'Keep a copy of the previous vhost configuration before a new one is written.', 'type' => 'switch'),
@@ -117,9 +118,12 @@ class module_controller extends ctrl_module
             'global_zpcustom' => array('section' => $c, 'label' => 'For the panel', 'help' => 'Apache directives added to the panel\'s own site.', 'type' => 'code', 'check' => $noSymlinks),
         );
         if (sys_versions::IsWindows()) {
-            // (Windows: what sys_winvhosts uses; the port, PHP's processes and folders are the installer's and
-            // phpaccount.ps1's, the panel's own site is in httpd-vhosts.conf, the hosts file is left alone)
-            $spec = array_intersect_key($spec, array_flip(array('dir_index', 'access_log_format', 'apache_allow_disabled', 'shared_domains', 'global_vhcustom')));
+            // (Windows: what sys_winvhosts uses, and how many PHP processes each account keeps (phpaccount.ps1); the port
+            // and PHP's folders are the installer's, the panel's own site is in httpd-vhosts.conf, the hosts file is left alone)
+            $spec = array_intersect_key($spec, array_flip(array('dir_index', 'access_log_format', 'apache_allow_disabled', 'php_win_processes', 'shared_domains', 'global_vhcustom')));
+            sys_winphp::Processes();   // (the setting made when it is not there yet)
+        } else {
+            unset($spec['php_win_processes']);
         }
         return $spec;
     }
