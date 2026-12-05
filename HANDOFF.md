@@ -218,6 +218,9 @@ two guards, each off / watch only / on. **ModSecurity:** the installers install 
   hand ban/unban as a firewall rule, a real 45-line flood banned by the task, all gone when switched off).
   109: ph_modsec::PanelHosts also takes a one-word sentora_domain (a Windows panel's computer name, e.g. WIN-SRV01): the
   Windows test found the panel blocked, not watched, because the name had no dot.
+  The installer's ModSecurity zip: Apache Lounge replaced mod_security-2.9.15-win64-VS18.zip with another build (SHA-256
+  14B98BE4...) on 2026-12-05; Get-Verified now tries the next address on a checksum mismatch, so the windows-mirror copy
+  of the pinned file (b04d90a6a1b1-...) is used. Raise the pin only after looking at the new build.
 
 ## zGod (add-on, sentora-repo/zgod.zpp, 100, administrators; owner's request 2026-11-23)
 The owner's zGod for ZPanel (2011, admin/zGod) written again: the panel's tables read across every account and reseller
