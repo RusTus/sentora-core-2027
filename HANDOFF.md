@@ -1092,7 +1092,7 @@ DNS, FTP, mailboxes and cron on Windows (2026-11-25, tested in the Windows insta
   module only when its module.xml has <windows>yes</windows> (zppy_ready_here; else its folder goes and the job fails
   saying why); the info box warns for a repository xml whose ostype is not win/all. An add-on is made Windows-ready by
   <windows>yes</windows> in its module.xml and <ostype>all</ostype> in sentora-repo/NAME.xml, after checking it uses
-  nothing Linux-only. Ready: zGod (102), PHP-Adminer (636), Docker Hosting (142: the panel's side only talks to its Linux nodes over HTTPS; app backups in C:\zpanel\backups\docker-apps, made by the daemon with icacls for apache_sn, copied by the off-server backup; the node command quoted for bash, not with Windows' escapeshellarg), Payment Plans (114: only the panel's framework, PHP's curl
+  nothing Linux-only (addons/check.sh checks the two agree). Ready: Web Hardening (109, ModSecurity and the bans; its listing said lin until 2026-12-05), zGod (102), PHP-Adminer (636), Docker Hosting (142: the panel's side only talks to its Linux nodes over HTTPS; app backups in C:\zpanel\backups\docker-apps, made by the daemon with icacls for apache_sn, copied by the off-server backup; the node command quoted for bash, not with Windows' escapeshellarg), Payment Plans (114: only the panel's framework, PHP's curl
   and its own PDF writer; the switch-off hooks run as PHP_BINARY on Windows; the Windows test switches a client with a site
   off and on), QuickFig (211: quickfig::RunWin sends helper.php a FastCGI request on the account's php-cgi ports with
   its SENTORA_KEY, both read from configs/apache/php-accounts/NAME.conf, which Apache's account reads anyway; the daemon
