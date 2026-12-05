@@ -540,8 +540,9 @@ the node (https://<node>/, `sentora-elk-node kibana-from` limits who reaches it)
     event.action from the words (sign-in, sign-in-failed, connect, disconnect, roam, roam-failed, weak-signal,
     channel-change + aruba.reason, interference, radar, ap-up/down, wireless-threat, user-on/off, port-up/down, poe,
     stp, loop, admin-login, config-change); aruba.problem marks the ones worth seeing first.
-    `sentora-elk-node aruba-api CONTROLLER USER` (a `mgmt-user USER read-only` on the controller): the reader, every
-    5 minutes, logs in at https://CONTROLLER:4343/v1/api/login (cert pinned by SHA-256, as Veeam), showcommand: show ap
+    `sentora-elk-node aruba-api CONTROLLER USER` (a `mgmt-user USER read-only` on the controller; once per controller,
+    each read on its own: aruba.json {"controllers": [...]}, $SRC/aruba-api one "ADDRESS USER" line each; `aruba-api off
+    [ADDRESS]`): the reader, every 5 minutes, logs in at https://CONTROLLER:4343/v1/api/login (cert pinned by SHA-256, as Veeam), showcommand: show ap
     database long, show ap radio-summary (NF/U/I = noise/use/interference), show user-table, show ap association,
     show ap debug client-table ap-name X (per AP, at most 100: Last_Rx_SNR, Tx_Retries, rates, health), show cpuload.
     Documents ap-state / radio / client / controller (ids per 5-minute slot). Columns found by name loosely; `check`
@@ -551,6 +552,9 @@ the node (https://<node>/, `sentora-elk-node kibana-from` limits who reaches it)
     Alerts: aruba-ap (down; API, else syslog), aruba-guess (>= 15 failed sign-ins per user or device in 15 min),
     aruba-busy (a radio >= 80% busy over 15 min, says whether it is interference), aruba-rogue, aruba-loop, aruba-quiet
     (60 min). Log Forwarder 217: Sources card row and alert kinds.
+    In use at the owner's (2026-12-05): Main 172.16.0.111 and East 172.16.32.111 (East over the site-to-site VPN, seen
+    by its own address), ArubaOS 8.12, both over TLS (the logging form has only TLS on/off: no client certificate, so
+    6519 stays server-only TLS, limited by address), Aruba default format, per-server level informational.
   - 4K TV (owner, 2026-11-21): the walls are at most 48 rows (fits a 4K screen at 150%); detailed boards may scroll.
   - Alerts added: a Veeam job's last run failed; >= 5 failed FortiGate admin logins or >= 20 failed VPN logins in 15 min.
   - `sentora-elk-node update` fetches the newest installer from master2027 first (bash -n and its "Checking" step must
