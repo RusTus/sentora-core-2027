@@ -9,6 +9,10 @@
  * Written by RusTus, 2026-11-24; quotas 2026-12-05
  */
 if (sys_versions::IsWindows()) {
+    // (the panel's own certificate from Sencrypt, as the server's: panel, webmail and mail)
+    foreach (sys_winvhosts::PanelCert() as $winvhostsLine) {
+        echo $winvhostsLine . fs_filehandler::NewLine();
+    }
     // (an account that went over its disk or bandwidth quota, or back under it: its sites change)
     foreach (sys_winvhosts::QuotaTrigger() as $winvhostsLine) {
         echo $winvhostsLine . fs_filehandler::NewLine();

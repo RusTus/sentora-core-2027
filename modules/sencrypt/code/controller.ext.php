@@ -388,9 +388,6 @@ class module_controller extends ctrl_module {
 	 * @return string HTML table rows.
 	 */
 	static function getPanelCertRows() {
-		if (sys_versions::IsWindows()) {
-			return '<tr><td colspan="5" class="sc-empty">' . self::t('On Windows the panel\'s own HTTPS uses the certificate in C:\\zpanel\\configs\\ssl (server.crt and server.key): replace those two files with your own, then restart Apache.') . '</td></tr>';
-		}
 		$currentuser = ctrl_users::GetUserDetail();
 		$domain = (string) ctrl_options::GetSystemOption('sentora_domain');
 		$c = self::CertOf($currentuser['username'], $domain);
@@ -541,8 +538,7 @@ class module_controller extends ctrl_module {
 			return false;
 		}
 		$currentuser = ctrl_users::GetUserDetail();
-		// (on Windows the panel's own HTTPS is the installer's certificate for now, not one from this page)
-		if ($domain === (string) ctrl_options::GetSystemOption('sentora_domain') && (int) $currentuser['usergroupid'] === 1 && !sys_versions::IsWindows()) {
+		if ($domain === (string) ctrl_options::GetSystemOption('sentora_domain') && (int) $currentuser['usergroupid'] === 1) {
 			return true;
 		}
 		$sql = $zdbh->prepare("SELECT COUNT(*) FROM x_vhosts WHERE vh_name_vc = :domain AND vh_acc_fk = :uid AND vh_deleted_ts IS NULL");
@@ -1312,7 +1308,7 @@ class module_controller extends ctrl_module {
 			$panel_Domain = ctrl_options::GetSystemOption('sentora_domain');
 			
 			// Check if ssl exists else where
-			if ( (int) $currentuser['usergroupid'] === 1 && !sys_versions::IsWindows() && !is_dir(sys_winvhosts::CertHome($currentuser["username"]) . "/ssl/sencrypt/letsencrypt/" . $panel_Domain . "/") ) {
+			if ( (int) $currentuser['usergroupid'] === 1 && !is_dir(sys_winvhosts::CertHome($currentuser["username"]) . "/ssl/sencrypt/letsencrypt/" . $panel_Domain . "/") ) {
 			
 				// check if cert exist or not
 				if ( is_dir(sys_winvhosts::CertHome($currentuser["username"]) . "/ssl/sencrypt/third_party/" . $panel_Domain . "/") ) {
@@ -1520,7 +1516,7 @@ class module_controller extends ctrl_module {
 		$formvars = $controller->GetAllControllerRequests('FORM');
 		// The panel's own certificate: administrators only, for the panel domain only
 		$sentoraUser = ctrl_users::GetUserDetail();
-		if (sys_versions::IsWindows() || (int) $sentoraUser['usergroupid'] !== 1 || !isset($formvars['inDomain']) || (string) $formvars['inDomain'] !== (string) ctrl_options::GetSystemOption('sentora_domain')) {
+		if ((int) $sentoraUser['usergroupid'] !== 1 || !isset($formvars['inDomain']) || (string) $formvars['inDomain'] !== (string) ctrl_options::GetSystemOption('sentora_domain')) {
 			return false;
 		}
 		if (self::ExecuteMakePanelSSL($formvars['inDomain'], $currentuser["username"], $sub_module))
@@ -1702,6 +1698,11 @@ class module_controller extends ctrl_module {
 		$userid = $currentuser["userid"];
 					
 		$domainRoot = ctrl_options::GetSystemOption('sentora_root');
+		if (sys_versions::IsWindows()) {
+			// (Windows: the check files come from the one folder every site serves; the daemon then makes the certificate
+			// the server's own: sys_winvhosts::PanelCert)
+			$domainRoot = rtrim(sys_winvhosts::AcmeDir(), '/');
+		}
 		$panelDomain = ctrl_options::GetSystemOption('sentora_domain');
 		$accountDir = sys_winvhosts::CertHome($username) . "/ssl/sencrypt/letsencrypt/";
 		$certlocation = $accountDir . $panelDomain . "/";
@@ -1856,6 +1857,7 @@ class module_controller extends ctrl_module {
 		$sql->execute();
 			
 		self::SetWriteApacheConfigTrue();
+		sys_winphp::Soon();
 		self::$okletsencrypt = true;
 		return true;
 	}
@@ -1953,7 +1955,7 @@ class module_controller extends ctrl_module {
 		$formvars = $controller->GetAllControllerRequests('FORM');			
 		// The panel's own certificate: administrators only, for the panel domain only
 		$sentoraUser = ctrl_users::GetUserDetail();
-		if (sys_versions::IsWindows() || (int) $sentoraUser['usergroupid'] !== 1 || !isset($formvars['inDomain']) || (string) $formvars['inDomain'] !== (string) ctrl_options::GetSystemOption('sentora_domain')) {
+		if ((int) $sentoraUser['usergroupid'] !== 1 || !isset($formvars['inDomain']) || (string) $formvars['inDomain'] !== (string) ctrl_options::GetSystemOption('sentora_domain')) {
 			return false;
 		}
 		//if (self::ExecuteDeletePanelSSL($formvars['inDomain'], $currentuser["username"]))
@@ -2022,6 +2024,10 @@ class module_controller extends ctrl_module {
 		$sql->bindParam(':data', $line);
 		$sql->bindParam(':new', $new);
 		$sql->execute();
+		if (sys_versions::IsWindows()) {
+			// (Windows: the daemon puts the installer's certificate back when the setting is empty)
+			$zdbh->exec("UPDATE x_settings SET so_value_tx = '' WHERE so_name_vc = 'panel_ssl_tx'");
+		}
 	
 		// change panel port back to 80
 		$sentora_port = 80;
@@ -2034,6 +2040,7 @@ class module_controller extends ctrl_module {
 		$sql->execute();
 		
 		self::SetWriteApacheConfigTrue();
+		sys_winphp::Soon();
 		self::$delok = true;
 		return true;
 	}	

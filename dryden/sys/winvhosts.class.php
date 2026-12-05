@@ -154,6 +154,108 @@ class sys_winvhosts
         return $t;
     }
 
+    /**
+     * The panel's own certificate on Windows: Apache's HTTPS for the panel's name, webmail and ActiveSync, and Stalwart's
+     * IMAP and SMTP all use configs/ssl/server.crt and server.key (the installer's, self-signed). When Sencrypt got one for
+     * the panel's name (panel_ssl_tx names its files in a certificates folder), the daemon puts it there instead: only
+     * when key and certificate match, it is valid now and names the panel; the installer's pair is kept once
+     * (server.crt.installer, server.key.installer) and goes back when the panel's certificate is deleted. Apache must
+     * accept it (httpd -t), else the old pair is put back. Apache restarts gently, Stalwart restarts.
+     *
+     * @return string[] Lines for the daemon's log.
+     */
+    static function PanelCert()
+    {
+        $out = array();
+        if (!sys_versions::IsWindows()) {
+            return $out;
+        }
+        $ssl = dirname(dirname((string) ctrl_options::GetSystemOption('apache_vhost'))) . '/ssl/';
+        $crt = $ssl . 'server.crt';
+        $key = $ssl . 'server.key';
+        if (!is_file($crt) || !is_file($key)) {
+            return $out;
+        }
+        $domain = strtolower((string) ctrl_options::GetSystemOption('sentora_domain'));
+        $tx = str_replace('\\', '/', (string) ctrl_options::GetSystemOption('panel_ssl_tx'));
+        $want = null;
+        $what = '';
+        $c = null;
+        if (trim($tx) !== '' && preg_match('#SSLCertificateFile\s+"?' . preg_quote(self::CertBase(), '#') . '([a-z0-9-]{1,63})/ssl/sencrypt/#i', $tx, $m)) {
+            $c = self::Cert($tx, $m[1]);
+        }
+        if ($c !== null) {
+            $pem = trim((string) @file_get_contents($c['cert'])) . "\n" . ($c['chain'] !== '' ? trim((string) @file_get_contents($c['chain'])) . "\n" : '');
+            $x = @openssl_x509_parse($pem);
+            if (!is_array($x) || (int) $x['validTo_time_t'] < time() || !self::Names($x, $domain)) {
+                return array('Panel certificate: Sencrypt\'s certificate is out of date or does not name ' . $domain . '; the server\'s certificate is kept');
+            }
+            $want = array($pem, (string) @file_get_contents($c['key']));
+            $what = 'Sencrypt\'s certificate for ' . $domain . ' (until ' . date('Y-m-d', (int) $x['validTo_time_t']) . ')';
+        } elseif (is_file($crt . '.installer') && is_file($key . '.installer')) {
+            // none set, or its files are gone or do not match: the installer's certificate again, so the panel never keeps
+            // a certificate Sencrypt no longer has
+            $want = array((string) @file_get_contents($crt . '.installer'), (string) @file_get_contents($key . '.installer'));
+            $what = 'the installer\'s certificate again' . (trim($tx) !== '' ? ' (the files panel_ssl_tx names are missing or do not match)' : '');
+        }
+        if ($want === null || $want[0] === '' || $want[1] === '') {
+            return $out;
+        }
+        $oldCrt = (string) @file_get_contents($crt);
+        $oldKey = (string) @file_get_contents($key);
+        if ($oldCrt === $want[0] && $oldKey === $want[1]) {
+            return $out;
+        }
+        if (!is_file($crt . '.installer') && $c !== null) {
+            @copy($crt, $crt . '.installer');
+            @copy($key, $key . '.installer');
+        }
+        if (@file_put_contents($key . '.new', $want[1]) === false || @file_put_contents($crt . '.new', $want[0]) === false
+            || !@rename($key . '.new', $key) || !@rename($crt . '.new', $crt)) {
+            @file_put_contents($crt, $oldCrt);
+            @file_put_contents($key, $oldKey);
+            return array('Panel certificate: ' . $ssl . ' could not be written');
+        }
+        $test = self::Test();
+        if ($test !== '') {
+            @file_put_contents($crt, $oldCrt);
+            @file_put_contents($key, $oldKey);
+            return array('Panel certificate: Apache refused ' . $what . ', the old one is kept: ' . $test);
+        }
+        $out[] = 'Panel certificate: ' . $what . ' is now the server\'s (panel, webmail, IMAP and SMTP); Apache restarts: ' . self::Restart();
+        $mail = (string) ctrl_options::GetSystemOption('mail_service');
+        if ($mail !== '' && class_exists('sys_winspamav') && sys_winspamav::State($mail) === 'running') {
+            $out[] = 'Panel certificate: the mail server (' . $mail . ') ' . (sys_winspamav::Restart($mail) ? 'restarted with it' : 'did not start again: look at its log');
+        }
+        return $out;
+    }
+
+    /**
+     * Whether a parsed certificate is for a name: its subjectAltName lists it (or a *. one level above it), or, with no
+     * subjectAltName at all (Sencrypt's self-signed certificates), its common name is the name.
+     *
+     * @param array $x openssl_x509_parse()'s result.
+     * @param string $name Lower case.
+     * @return bool
+     */
+    static function Names($x, $name)
+    {
+        $wild = strpos($name, '.') !== false ? '*' . substr($name, strpos($name, '.')) : '';
+        if (isset($x['extensions']['subjectAltName'])) {
+            foreach (explode(',', strtolower((string) $x['extensions']['subjectAltName'])) as $n) {
+                $n = trim($n);
+                if (strncmp($n, 'dns:', 4) === 0) {
+                    $n = trim(substr($n, 4));
+                    if ($n === $name || ($wild !== '' && $n === $wild)) {
+                        return true;
+                    }
+                }
+            }
+            return false;
+        }
+        return isset($x['subject']['CN']) && is_string($x['subject']['CN']) && strtolower($x['subject']['CN']) === $name;
+    }
+
     /** @var string[] The sites shown as over quota in the last Build(), for the daemon's log. */
     private static $overList = array();
 

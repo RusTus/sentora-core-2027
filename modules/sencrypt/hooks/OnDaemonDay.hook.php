@@ -247,6 +247,11 @@ function renewPanelCertificates() {
 			// Renew values
 			$panelOwner = "zadmin";
 			$domainPath = ctrl_options::GetSystemOption('sentora_root');
+			if (sys_versions::IsWindows()) {
+				// (Windows: the check files come from the one folder every site serves; the renewed files are made the
+				// server's own at the next run by sys_winvhosts::PanelCert)
+				$domainPath = rtrim(sys_winvhosts::AcmeDir(), '/');
+			}
 			echo "Checking certificate for Control Panel Domain: " . ctrl_options::GetSystemOption('sentora_domain') . fs_filehandler::NewLine();
 			//echo "At location: " . $domainPath . fs_filehandler::NewLine();  - For DEBUGGING
 			
