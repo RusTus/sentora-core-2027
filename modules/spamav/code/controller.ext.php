@@ -331,8 +331,8 @@ class module_controller extends ctrl_module
         }
         $win = sys_versions::IsWindows();
         $def = self::DefaultAction() === 'inbox' ? 'the inbox' : ($win ? 'the Junk Mail folder' : 'the Spam folder');
-        // translated here: the subject tag is the administrator's setting, not translated with the text
-        $tag = (string) sys_spamav::Get('sa_subject_tag') !== '' ? self::t('The subject starts with') . ' ' . sys_spamav::Get('sa_subject_tag') : self::t('Marked in its headers only');
+        // translated here: the subject tag is the administrator's setting, not translated with the text (Windows: none)
+        $tag = !$win && (string) sys_spamav::Get('sa_subject_tag') !== '' ? self::t('The subject starts with') . ' ' . sys_spamav::Get('sa_subject_tag') : self::t('Marked in its headers only');
         $where = '';
         foreach (array('' => array('Server default', self::t('Now ' . $def)), 'folder' => array($win ? 'Junk Mail folder' : 'Spam folder', self::t('Out of the way, still there to check')), 'inbox' => array('Inbox, marked', $tag)) as $k => $l) {
             $where .= '<label class="sv-choice"><input type="radio" name="inAction" value="' . self::h($k) . '"' . ((string) $k === (string) $p['action'] ? ' checked' : '') . $dis . '>'

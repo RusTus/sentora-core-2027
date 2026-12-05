@@ -1025,12 +1025,14 @@ DNS, FTP, mailboxes and cron on Windows (2026-11-25, tested in the Windows insta
   sa_block_from; 2026-11-27) are Stalwart spam rules of type Any, sentora_allow and sentora_block
   (SenderRules: matches('(?i)^(pattern|...)$', from) || the same on env_from; * -> .*, ? -> ., . and + as [.] [+], no
   backslashes), tagging SENTORA_ALLOW / SENTORA_BLOCK, whose x:SpamTag scores are -100 / +100; an empty list's rule is
-  removed. After rules or scores change the daemon asks x:Action ReloadSettings. The subject tag and "where spam goes"
-  (2026-12-05; Windows defaults: no tag, Junk Mail, so nothing changes until the administrator sets them) are rules in
-  the panel's Sieve script on each mailbox (sys_winmail::SpamRules: editheader puts the tag in front of the subject of
-  mail Stalwart marked as spam; "inbox" files it there): every mailbox gets the script while either is set, a mailbox
-  whose owner chose in Mail > SpamAV follows its own choice, and one with its own script switched on (webmail filters)
-  is left alone without a log line. Tested in the Windows install test (tag "[SPAM] ***" and inbox, then back).
+  removed. After rules or scores change the daemon asks x:Action ReloadSettings. "Where spam goes" (2026-12-05;
+  default Junk Mail, as before) is a rule in the panel's Sieve script on each mailbox (sys_winmail::SpamRules): every
+  panel mailbox gets the script while it is "inbox", one whose owner chose in Mail > SpamAV follows its own choice, one
+  with its own script switched on (webmail filters) is left alone without a log line, and mailboxes made outside the
+  panel (mailuser.ps1) get none. Tested in the Windows install test (inbox, then back to Junk Mail). Not on Windows: the
+  subject tag. Tried as deleteheader/addheader in that script: the rule ran (the mail went where it said) but Stalwart
+  stored the subject unchanged. Stalwart's DATA-stage system script sees no spam headers (only env.spam.score), which
+  would be the next thing to try.
 - Mail > SpamAV for mailbox owners (2026-11-26): on Windows too. Stalwart marks mail with X-Spam-Status (Yes/No) and
   X-Spam-Score ("spam, score=11.60") and files spam into "Junk Mail" by itself (seen with GTUBE in the Windows test).
   A mailbox's saved choices (x_spamav_prefs; sys_winmail::SpamRules) become Sieve rules in the panel's one script on the

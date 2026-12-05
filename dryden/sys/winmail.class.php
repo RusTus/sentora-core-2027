@@ -165,8 +165,9 @@ class sys_winmail
     }
 
     /**
-     * A mailbox's spam rules as Sieve (Mail > SpamAV's choices, and the server's subject tag and "where spam goes" from
-     * SpamAV Admin), or null when Stalwart's own handling does it (spam to Junk Mail, the subject left alone).
+     * A mailbox's spam rules as Sieve (Mail > SpamAV's choices, and the server's "where spam goes" from SpamAV Admin), or
+     * null when Stalwart's own handling does it (spam to Junk Mail). (No subject tag: Stalwart files the message as it came
+     * even when the script changes its Subject with editheader; seen in the Windows test, 2026-12-05.)
      *
      * @param string $addr The mailbox.
      * @return array{need: string[], body: string, own: bool}|null own: from the owner's saved choices (else the server's).
@@ -177,8 +178,6 @@ class sys_winmail
         $user = sys_spamav::On('sa_user_settings');
         $score = $user ? (string) $p['score'] : '';
         $action = $p['action'] !== '' ? (string) $p['action'] : (string) sys_spamav::Get('sa_default_action');
-        // the tag as a Sieve string (Clean allows no backslash or line break; a "${" would be read as a variable)
-        $tag = str_replace(array('"', '${'), array('\\"', '$ {'), (string) sys_spamav::Get('sa_subject_tag'));
         $allow = $block = array();
         if ($user) {
             foreach (array('allow', 'block') as $k) {
@@ -190,7 +189,7 @@ class sys_winmail
                 }
             }
         }
-        if ($p['enabled'] && $score === '' && $action !== 'inbox' && !$p['delete_high'] && !$allow && !$block && $tag === '') {
+        if ($p['enabled'] && $score === '' && $action !== 'inbox' && !$p['delete_high'] && !$allow && !$block) {
             return null;
         }
         $n = "\r\n";
@@ -198,18 +197,12 @@ class sys_winmail
             return array('need' => array('fileinto'), 'body' => '# SpamAV: the spam filter is off for this mailbox' . $n . 'fileinto "INBOX";' . $n, 'own' => true);
         }
         $need = array('fileinto', 'mailbox');
-        $mark = '';
-        if ($tag !== '') {
-            $need = array_merge($need, array('variables', 'editheader'));
-            $mark = 'if header :matches "Subject" "*" { set "subject" "${1}"; } else { set "subject" ""; } '
-                . 'deleteheader "Subject"; addheader :last "Subject" "' . $tag . ' ${subject}"; ';
-        }
         $b = '# SpamAV' . $n;
         if ($allow) {
             $b .= 'if address :all :matches "from" [' . implode(', ', $allow) . '] { fileinto "INBOX"; stop; }' . $n;
         }
         if ($block) {
-            $b .= 'if address :all :matches "from" [' . implode(', ', $block) . '] { ' . $mark . 'fileinto :create "Junk Mail"; stop; }' . $n;
+            $b .= 'if address :all :matches "from" [' . implode(', ', $block) . '] { fileinto :create "Junk Mail"; stop; }' . $n;
         }
         $num = function ($at) {
             // the score's whole part, compared as a number (a negative score is never at or above)
@@ -225,7 +218,7 @@ class sys_winmail
             $b .= 'if ' . $num(15) . ' { discard; stop; }' . $n;
         }
         $spam = $score !== '' ? $num((int) $score) : 'header :matches "X-Spam-Status" "Yes*"';
-        $b .= 'if ' . $spam . ' { ' . $mark . ($action === 'inbox' ? 'fileinto "INBOX";' : 'fileinto :create "Junk Mail";') . ' stop; }' . $n
+        $b .= 'if ' . $spam . ' { ' . ($action === 'inbox' ? 'fileinto "INBOX";' : 'fileinto :create "Junk Mail";') . ' stop; }' . $n
             . 'fileinto "INBOX";' . $n;
         return array('need' => array_values(array_unique($need)), 'body' => $b, 'own' => (bool) $p['saved']);
     }
@@ -584,7 +577,7 @@ class sys_winmail
         $spam = array();
         try {
             sys_spamav::Ensure();
-            // (every mailbox: the server's subject tag and "where spam goes" count for those whose owner chose nothing)
+            // (every mailbox: the server's "where spam goes" counts for those whose owner chose nothing)
             foreach (array_keys($want) as $a) {
                 if (($r = self::SpamRules($a)) !== null) {
                     $spam[$a] = $r;
