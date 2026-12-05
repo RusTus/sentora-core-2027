@@ -720,6 +720,232 @@ class sys_winmail
         return ($asked > 0 && $answered === 0) ? null : $used;
     }
 
+    /**
+     * One request to a Stalwart on this server with the given sign-in (the restore talks to two: the live one and the
+     * backup's copy).
+     *
+     * @param array{0: string, 1: string, 2: string} $c Address (http(s)://127.0.0.1:port), user, password.
+     * @param string $path
+     * @param string|null $body
+     * @param string $type The body's type.
+     * @param bool $raw The answer as it is (a message), not JSON.
+     * @return mixed The answer (null when it failed; self::$why says why).
+     */
+    static function Req($c, $path, $body = null, $type = 'application/json; charset=utf-8', $raw = false)
+    {
+        $h = curl_init($c[0] . $path);
+        $opt = array(CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 300, CURLOPT_USERPWD => $c[1] . ':' . $c[2],
+            CURLOPT_SSL_VERIFYPEER => false, CURLOPT_SSL_VERIFYHOST => 0);
+        if ($body !== null) {
+            $opt[CURLOPT_POST] = true;
+            $opt[CURLOPT_POSTFIELDS] = $body;
+            $opt[CURLOPT_HTTPHEADER] = array('Content-Type: ' . $type);
+        }
+        curl_setopt_array($h, $opt);
+        $out = curl_exec($h);
+        $code = (int) curl_getinfo($h, CURLINFO_HTTP_CODE);
+        unset($h);
+        if ($out === false || $code < 200 || $code > 299) {
+            self::$why = $code . ' ' . substr((string) $out, 0, 200);
+            return null;
+        }
+        return $raw ? (string) $out : json_decode((string) $out, true);
+    }
+
+    /**
+     * JMAP calls on a Stalwart with the given sign-in.
+     *
+     * @param array{0: string, 1: string, 2: string} $c
+     * @param array<int, array> $calls
+     * @return array<int, array>|null The method responses; null when the request failed or a call was refused.
+     */
+    static function JmapTo($c, $calls)
+    {
+        $r = self::Req($c, '/jmap/', json_encode(array('using' => array('urn:ietf:params:jmap:core', 'urn:ietf:params:jmap:mail', 'urn:stalwart:jmap'), 'methodCalls' => $calls)));
+        if (!is_array($r) || !isset($r['methodResponses']) || !is_array($r['methodResponses'])) {
+            return null;
+        }
+        foreach ($r['methodResponses'] as $x) {
+            if ($x[0] === 'error' || !empty($x[1]['notCreated'])) {
+                self::$why = substr(json_encode($x), 0, 300);
+                return null;
+            }
+        }
+        return $r['methodResponses'];
+    }
+
+    /**
+     * Restore of one account's mail on Windows: the messages its mailboxes had in a copy of Stalwart's store (run by the
+     * restore in recovery mode on 127.0.0.1) that they do not have now are put back, with their folders, flags and
+     * date. Nothing is removed or changed: a message is known by its Message-ID (else its date and size), wherever it is
+     * now, so mail the owner has moved since is not put back twice. A folder the mailbox no longer has is made again.
+     *
+     * @param array{0: string, 1: string, 2: string} $from The copy's Stalwart: address, user, password.
+     * @param array{0: string, 1: string, 2: string} $to This server's Stalwart.
+     * @param string[] $addrs The account's mailboxes.
+     * @param callable|null $tick Told (address, messages looked at) now and then.
+     * @return array{0: int, 1: string[]} Messages put back; problems.
+     */
+    static function RestoreFrom($from, $to, $addrs, $tick = null)
+    {
+        $put = 0;
+        $problems = array();
+        $ids = array();
+        foreach (array('from' => $from, 'to' => $to) as $side => $c) {
+            $r = self::JmapTo($c, array(array('x:Account/get', (object) array('properties' => array('emailAddress')), 'a')));
+            if ($r === null) {
+                return array(0, array(($side === 'from' ? 'the backup\'s mail store' : 'the mail server') . ' did not answer (' . self::$why . ')'));
+            }
+            $ids[$side] = array();
+            foreach ((array) (isset($r[0][1]['list']) ? $r[0][1]['list'] : array()) as $x) {
+                if (!empty($x['emailAddress']) && isset($x['id'])) {
+                    $ids[$side][strtolower((string) $x['emailAddress'])] = (string) $x['id'];
+                }
+            }
+        }
+        // (a message's own key: its Message-ID, else when it came and its size)
+        $key = function ($e) {
+            return !empty($e['messageId'][0]) ? 'm:' . $e['messageId'][0] : 'r:' . (isset($e['receivedAt']) ? $e['receivedAt'] : '') . '|' . (isset($e['size']) ? $e['size'] : '');
+        };
+        // (each folder's place: its role, else its path of names)
+        $paths = function ($list) {
+            $by = array();
+            foreach ($list as $m) {
+                $by[(string) $m['id']] = $m;
+            }
+            $out = array();
+            foreach ($by as $id => $m) {
+                $p = array();
+                for ($x = $m, $n = 0; $x !== null && $n < 20; $n++) {
+                    array_unshift($p, (string) $x['name']);
+                    $x = (!empty($x['parentId']) && isset($by[$x['parentId']])) ? $by[$x['parentId']] : null;
+                }
+                $out[$id] = !empty($m['role']) ? 'role:' . $m['role'] : 'path:' . implode('/', $p);
+            }
+            return $out;
+        };
+        foreach ($addrs as $addr) {
+            $addr = strtolower((string) $addr);
+            if (!isset($ids['from'][$addr])) {
+                $problems[] = $addr . ' is not in the backup';
+                continue;
+            }
+            if (!isset($ids['to'][$addr])) {
+                $problems[] = $addr . ' is not on the mail server yet (the daemon makes it within 5 minutes; then restore again)';
+                continue;
+            }
+            $fa = $ids['from'][$addr];
+            $ta = $ids['to'][$addr];
+            $props = array('name', 'role', 'parentId');
+            $rf = self::JmapTo($from, array(array('Mailbox/get', (object) array('accountId' => $fa, 'properties' => $props), 'm')));
+            $rt = self::JmapTo($to, array(array('Mailbox/get', (object) array('accountId' => $ta, 'properties' => $props), 'm')));
+            if ($rf === null || $rt === null) {
+                $problems[] = $addr . ': its folders could not be read (' . self::$why . ')';
+                continue;
+            }
+            $fl = (array) $rf[0][1]['list'];
+            $fp = $paths($fl);
+            $tp = array_flip($paths((array) $rt[0][1]['list']));
+            // the folders it no longer has, made again (parents first)
+            $map = array();
+            $byId = array();
+            foreach ($fl as $m) {
+                $byId[(string) $m['id']] = $m;
+            }
+            uasort($fp, function ($a, $b) { return substr_count($a, '/') - substr_count($b, '/'); });
+            foreach ($fp as $id => $p) {
+                if (isset($tp[$p])) {
+                    $map[$id] = $tp[$p];
+                    continue;
+                }
+                $m = $byId[$id];
+                $parent = (!empty($m['parentId']) && isset($map[$m['parentId']])) ? $map[$m['parentId']] : null;
+                $r = self::JmapTo($to, array(array('Mailbox/set', (object) array('accountId' => $ta, 'create' => (object) array('f' => array('name' => (string) $m['name'], 'parentId' => $parent))), 's')));
+                if ($r === null || empty($r[0][1]['created']['f']['id'])) {
+                    $problems[] = $addr . ': the folder ' . substr($p, 5) . ' could not be made (' . self::$why . ')';
+                    continue;
+                }
+                $map[$id] = (string) $r[0][1]['created']['f']['id'];
+                $tp[$p] = $map[$id];
+            }
+            $inbox = isset($tp['role:inbox']) ? $tp['role:inbox'] : null;
+            // what it has now
+            $have = array();
+            $page = function ($c, $acct, $at, $props) {
+                return self::JmapTo($c, array(
+                    array('Email/query', (object) array('accountId' => $acct, 'position' => $at, 'limit' => 200), 'q'),
+                    array('Email/get', (object) array('accountId' => $acct, '#ids' => array('resultOf' => 'q', 'name' => 'Email/query', 'path' => '/ids'), 'properties' => $props), 'g')));
+            };
+            for ($at = 0; ; $at += 200) {
+                $r = $page($to, $ta, $at, array('messageId', 'receivedAt', 'size'));
+                if ($r === null) {
+                    $problems[] = $addr . ': its messages could not be read (' . self::$why . ')';
+                    continue 2;
+                }
+                foreach ((array) $r[1][1]['list'] as $e) {
+                    $have[$key($e)] = true;
+                }
+                if (count((array) $r[0][1]['ids']) < 200) {
+                    break;
+                }
+            }
+            // the copy's messages, the missing ones put back
+            $failed = 0;
+            $seen = 0;
+            for ($at = 0; ; $at += 200) {
+                $r = $page($from, $fa, $at, array('messageId', 'receivedAt', 'size', 'mailboxIds', 'keywords', 'blobId'));
+                if ($r === null) {
+                    $problems[] = $addr . ': the backup\'s messages could not be read (' . self::$why . ')';
+                    break;
+                }
+                foreach ((array) $r[1][1]['list'] as $e) {
+                    $seen++;
+                    $k = $key($e);
+                    if (isset($have[$k]) || empty($e['blobId'])) {
+                        continue;
+                    }
+                    $boxes = array();
+                    foreach (array_keys((array) $e['mailboxIds']) as $b) {
+                        if (isset($map[$b])) {
+                            $boxes[$map[$b]] = true;
+                        }
+                    }
+                    if (!$boxes && $inbox !== null) {
+                        $boxes[$inbox] = true;
+                    }
+                    $kw = array();
+                    foreach (array_keys((array) (isset($e['keywords']) ? $e['keywords'] : array())) as $w) {
+                        if (preg_match('/^\$?[A-Za-z0-9_.-]{1,64}$/', (string) $w)) {
+                            $kw[(string) $w] = true;
+                        }
+                    }
+                    $msg = self::Req($from, '/jmap/download/' . rawurlencode($fa) . '/' . rawurlencode((string) $e['blobId']) . '/m.eml', null, '', true);
+                    $up = $msg !== null ? self::Req($to, '/jmap/upload/' . rawurlencode($ta) . '/', $msg, 'message/rfc822') : null;
+                    $imp = (is_array($up) && !empty($up['blobId'])) ? self::JmapTo($to, array(array('Email/import', (object) array('accountId' => $ta, 'emails' => (object) array('e' => array(
+                        'blobId' => (string) $up['blobId'], 'mailboxIds' => (object) $boxes, 'keywords' => (object) $kw, 'receivedAt' => (string) $e['receivedAt']))), 'i'))) : null;
+                    if ($imp === null) {
+                        if (++$failed <= 3) {
+                            $problems[] = $addr . ': a message could not be put back (' . self::$why . ')';
+                        }
+                        continue;
+                    }
+                    $have[$k] = true;
+                    $put++;
+                }
+                if ($tick !== null) {
+                    $tick($addr, $seen);
+                }
+                if (count((array) $r[0][1]['ids']) < 200) {
+                    break;
+                }
+            }
+            if ($failed > 3) {
+                $problems[] = $addr . ': ' . ($failed - 3) . ' more messages could not be put back';
+            }
+        }
+        return array($put, $problems);
+    }
+
     /** What Mail Config last applied on Windows (root's jobs only). */
     const CONFIG_STATE = '/var/lib/sentora/phpaccounts/mail-config.json';
 

@@ -12,11 +12,16 @@
  * Into <folder>\<this server>\:
  *   <date>\databases\<name>.sql.gz   every database, one file each (the panel's own included), each night
  *   <date>\config\configs.zip        C:\zpanel\configs: the panel's settings and keys (keep the folder trusted)
+ *   <date>\config\security.php       the panel's encryption key (cnf\security.php)
+ *   <date>\config\matomo-config.ini.php  Matomo's settings (a restore takes its salt, which its tokens are hashed with)
+ *   <date>\databases\users.sql.gz    the hosting accounts' MySQL users and their grants (the "mysql" database itself is
+ *                                    not copied: it holds this server's own service logins)
  *   <date>\manifest.json             what the night holds: version, server, accounts
  *   files\hostdata\...               every account's folder, websites and their own dated backups (the latest copy;
  *                                    links and junctions are not followed)
  *   files\mail\...                   the mailboxes, when switched on (Stalwart stops for the copy, then starts again)
  *   files\docker-apps\...            Docker Hosting's app backups (backups\docker-apps), when there are any
+ *   files\certs\...                  the websites' and the panel's certificates (data\sentora\certs)
  * The oldest nights beyond "Nights kept" are removed.
  *
  * @package Sentora
@@ -194,7 +199,7 @@ $dbs = array();
 try {
     $my = new PDO('mysql:host=127.0.0.1', 'root', $rootPw, array(PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION));
     foreach ($my->query('SHOW DATABASES')->fetchAll(PDO::FETCH_COLUMN) as $db) {
-        if (preg_match('/^[A-Za-z0-9_]{1,64}$/', $db) && !in_array(strtolower($db), array('information_schema', 'performance_schema', 'sys'), true)) {
+        if (preg_match('/^[A-Za-z0-9_]{1,64}$/', $db) && !in_array(strtolower($db), array('information_schema', 'performance_schema', 'sys', 'mysql'), true)) {
             $dbs[] = $db;
         }
     }
@@ -225,12 +230,46 @@ foreach ($dbs as $i => $db) {
     @unlink($sql);
 }
 @unlink($cnf);
+// the hosting accounts' MySQL users (the ones the panel made for them), each with its password hash and grants, as on
+// Linux: the hash in hex (MySQL 8's hashes hold bytes that do not survive as text)
+try {
+    global $zdbh;
+    $my = new PDO('mysql:host=127.0.0.1', 'root', $rootPw, array(PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION));
+    $my->exec('SET SESSION print_identified_with_as_hex = ON');
+    $names = $zdbh->query("SELECT DISTINCT mu_name_vc FROM x_mysql_users WHERE mu_deleted_ts IS NULL")->fetchAll(PDO::FETCH_COLUMN);
+    $hosts = $my->prepare('SELECT host FROM mysql.user WHERE user = :u');
+    $lines = '';
+    foreach ($names as $u) {
+        if (!preg_match('/^[A-Za-z0-9_]{1,32}$/', (string) $u) || in_array(strtolower((string) $u), array('root', 'mysql'), true)) {
+            continue;
+        }
+        $hosts->execute(array(':u' => $u));
+        foreach ($hosts->fetchAll(PDO::FETCH_COLUMN) as $h) {
+            $who = $my->quote((string) $u) . '@' . $my->quote((string) $h);
+            $lines .= preg_replace('/^CREATE USER /', 'CREATE USER IF NOT EXISTS ', (string) $my->query('SHOW CREATE USER ' . $who)->fetchColumn()) . ";\n";
+            foreach ($my->query('SHOW GRANTS FOR ' . $who)->fetchAll(PDO::FETCH_COLUMN) as $g) {
+                $lines .= $g . ";\n";
+            }
+        }
+    }
+    $my = null;
+    file_put_contents('compress.zlib://' . $night . '\\databases\\users.sql.gz', $lines);
+} catch (Exception $e) {
+    $problems[] = 'the hosting accounts\' MySQL users could not be saved (' . $e->getMessage() . ')';
+}
 
 // 2. the panel's settings and keys
 ob_state(array('step' => 'Settings', 'progress_pct' => 32));
 @unlink($night . '\\config\\configs.zip');
 if (!sys_backup::ZipFolder($root . '\\configs', 'configs', $night . '\\config\\configs.zip')) {
     $problems[] = 'the settings could not be zipped';
+}
+// (the panel's encryption key, and Matomo's settings for its salt)
+$panelDir = rtrim(str_replace('/', '\\', (string) ctrl_options::GetSystemOption('sentora_root')), '\\');
+foreach (array('cnf\\security.php' => 'security.php', 'etc\\apps\\matomo\\config\\config.ini.php' => 'matomo-config.ini.php') as $from => $to) {
+    if (is_file($panelDir . '\\' . $from) && !@copy($panelDir . '\\' . $from, $night . '\\config\\' . $to)) {
+        $problems[] = $from . ' could not be copied';
+    }
 }
 
 // 3. the accounts' folders (the latest copy; their own dated backups come with them)
@@ -242,6 +281,10 @@ $robo = function ($from, $to) use (&$problems) {
 };
 ob_state(array('step' => 'Websites and their backups', 'progress_pct' => 40));
 $robo($root . '\\hostdata', $base . '\\files\\hostdata');
+// (the certificates: the websites' own and the panel's)
+if (is_dir($root . '\\data\\sentora\\certs')) {
+    $robo($root . '\\data\\sentora\\certs', $base . '\\files\\certs');
+}
 // (and the Docker Hosting add-on's app backups, fetched from its nodes, when it keeps any here)
 if (is_dir($root . '\\backups\\docker-apps')) {
     $robo($root . '\\backups\\docker-apps', $base . '\\files\\docker-apps');

@@ -1061,8 +1061,27 @@ DNS, FTP, mailboxes and cron on Windows (2026-11-25, tested in the Windows insta
   account's databases = the night's dumps named <user>_*). --account restores one account: its databases from the night
   (the ones it has in the panel now; DROP DATABASE first, then the dump) and its websites from the folder's one up-to-date
   copy (robocopy /E, or /MIR with "remove files the backup does not have"; /XJ, the files take the account folder's
-  rights). What it had is saved first in data\before-restore\<user>-<time> (Administrators and SYSTEM only). Not on
-  Windows: mailboxes per account (one copy of Stalwart's whole store) and the whole-panel restore (the page says how by hand).
+  rights). What it had is saved first in data\before-restore\<user>-<time> (Administrators and SYSTEM only).
+  Its mailboxes (2026-12-05): the backup keeps one up-to-date copy of Stalwart's whole store (files\mail, RocksDB), so
+  rs_mail copies it to data\restore-mail (Administrators and SYSTEM only) and opens it with a second stalwart.exe (setting
+  mail_exe) in Stalwart's recovery mode: STALWART_RECOVERY_MODE=1, _BIND=127.0.0.1, _PORT a free port, _ADMIN
+  restore:<random>; it opens that one port only and takes no mail (tried on Linux with 1.2.2 beside a live one). Then
+  sys_winmail::RestoreFrom puts back, through both servers' JMAP as administrator (each mailbox's own accountId, found by
+  its address with x:Account/get), the messages a mailbox does not have now: known by Message-ID (else date and size)
+  wherever they are now, with their folders (made again when gone, by role or path), flags and date (Blob download,
+  upload, Email/import). Nothing is removed. The copy and its Stalwart go at the end (log panel-restore-mail.log).
+- Whole-panel restore on Windows (2026-12-05), --full SERVER DATE --yes, as on Linux: every database and C:\zpanel\configs
+  are saved first (data\before-restore\full-<time>); this server's name, address and off-server settings are kept
+  (offsite_password decrypted first, encrypted again by a second process, --put-back, with the restored key); sentora_core
+  loads first, then the other dumps ("mysql" itself is not in the backup any more: it holds this server's service logins),
+  then databases\users.sql.gz (the hosting accounts' MySQL users from x_mysql_users: SHOW CREATE USER with the hash in hex,
+  SHOW GRANTS); the panel's key (config\security.php), Matomo's salt (config\matomo-config.ini.php) and the certificates
+  (files\certs = data\sentora\certs) come back; a daemon run makes accounts, websites, PHP and mailboxes; every account's
+  websites are copied back and the mailboxes' mail put back as above (calendars, contacts and webmail filters stay in
+  the backup's store); a last daemon run. The Windows backup now also writes users.sql.gz, security.php,
+  matomo-config.ini.php and files\certs (nights from before have none: the key's absence is reported). Windows Server
+  test: a message deleted after a copy comes back once; then the whole panel from that night (a later change goes back,
+  the mailbox and panel work, the off-server folder is kept, the saved copy is there).
 - AutoIP (2026-11-26): on Windows as on Linux (the public address from the IP service, server_ip and the x_dns records
   with the old address, the zones written again), but switched off once at its first Windows run (setting
   autoip_windows_off): a server behind a router would otherwise have its records changed to the router's address

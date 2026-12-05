@@ -65,7 +65,10 @@ if (sys_versions::IsWindows()) {
             $args = array('--list');
         } elseif (is_array($r) && $r['action'] === 'account' && preg_match('/^[A-Za-z0-9][A-Za-z0-9._-]{0,252}$/', (string) ($r['server'] ?? ''))
             && preg_match('/^20\d{2}-\d{2}-\d{2}$/', (string) ($r['date'] ?? '')) && preg_match('/^[A-Za-z0-9_-]{1,64}$/', (string) ($r['username'] ?? ''))) {
-            $args = array_merge(array('--account', $r['server'], $r['date'], $r['username']), array_values(array_intersect((array) ($r['parts'] ?? array()), array('files', 'databases', 'exact'))));
+            $args = array_merge(array('--account', $r['server'], $r['date'], $r['username']), array_values(array_intersect((array) ($r['parts'] ?? array()), array('files', 'databases', 'exact', 'mail'))));
+        } elseif (is_array($r) && $r['action'] === 'full' && preg_match('/^[A-Za-z0-9][A-Za-z0-9._-]{0,252}$/', (string) ($r['server'] ?? ''))
+            && preg_match('/^20\d{2}-\d{2}-\d{2}$/', (string) ($r['date'] ?? ''))) {
+            $args = array('--full', $r['server'], $r['date'], '--yes');
         }
         if ($args && is_file($rsWin)) {
             $rsLog = str_replace('/', '\\', rtrim(str_replace('\\', '/', (string) ctrl_options::GetSystemOption('log_dir')), '/') . '/panel/panel-restore.log');
