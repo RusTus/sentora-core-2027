@@ -27,7 +27,7 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  *
- * Updated by RusTus, 2026-11-25
+ * Updated by RusTus, 2026-12-05
  */
 /**
  * Apache Admin module (administrators): the web server's settings in x_settings, as tabs with checked

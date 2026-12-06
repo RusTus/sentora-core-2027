@@ -7,6 +7,8 @@
  * @license GPL-3.0 https://www.gnu.org/licenses/gpl-3.0.html
  *
  * Written by RusTus, 2026-11-24; quotas 2026-12-05
+ *
+ * Written by RusTus, 2026-12-05
  */
 if (sys_versions::IsWindows()) {
     // (the panel's own certificate from Sencrypt, as the server's: panel, webmail and mail)

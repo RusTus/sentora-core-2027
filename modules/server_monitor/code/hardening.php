@@ -5,7 +5,7 @@
  * (/var/sentora/logs/hardening.json, written by root through zsudo's queue: hourly from the daemon, or
  * when "Run the check now" is pressed) and its history (hardening-history.json), as JSON.
  *
- * Written by RusTus, 2026-11-11
+ * Written by RusTus, 2026-12-05
  */
 chdir(dirname(__FILE__) . '/../../../');
 require_once 'dryden/loader.inc.php';
