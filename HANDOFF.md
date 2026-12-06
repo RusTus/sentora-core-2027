@@ -1201,10 +1201,9 @@ DNS, FTP, mailboxes and cron on Windows (2026-11-25, tested in the Windows insta
   not open it (open_basedir), so its sites' first login after a MySQL restart was refused ("Access denied ... using
   password: YES") until another login of that user got through. phpaccount.ps1 now adds that one file to each account's
   fence (not a secret); existing servers get it when the installer runs again (sentora-update).
-- Still Linux-only, each needing its own Windows way (2026-11-25): PHP updates per version (a new installer brings new
-  builds), GoAccess (no native Windows build; Matomo is there), add-ons not yet checked for Windows
-  (left: Log Forwarder, Visitor Stats, Webalizer: each uses Linux; Web Hardening 108 is ready, without Snuffleupagus
-  tools, users or paths).
+- Still Linux-only (2026-12-06): GoAccess (no native Windows build; Matomo is there) and the add-ons Visitor Stats and
+  Webalizer (each runs a Linux program; Matomo gives a Windows panel's visitor figures). PHP updates per version, Log
+  Forwarder (218) and Web Hardening work on Windows now.
 Where Windows lives (owner, 2026-11-25): the native installer moved from RusTus/sentora-windows-2027 (left with a note) to
 sentora-installers-2027/windows/server (install-zpanel-stack.ps1; install-web-stack.ps1 = the same file with
 $Edition = 'stack', kept for other uses; README.txt; tests/), tested by .github/workflows/windows-server-test.yml there (a
