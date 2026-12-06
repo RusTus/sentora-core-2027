@@ -472,14 +472,17 @@ if ($mode === '--full') {
     }
 
     // 6. the daemon makes the accounts' Windows users, folders, PHP, websites, zones and mailboxes
-    $daemon = function () use ($panelDir, $logFile) {
-        exec('cmd.exe /c "cd /d "' . $panelDir . '" && "' . PHP_BINARY . '" -q bin\\daemon.php >> "' . $logFile . '" 2>&1"', $o6, $rc);
+    // (into a log of its own: this run's own output already goes to panel-restore.log through cmd, and cmd opens a file it
+    // writes to for itself only, so a second cmd may not write there)
+    $daemonLog = preg_replace('/\.log$/', '-daemon.log', $logFile);
+    $daemon = function () use ($panelDir, $daemonLog) {
+        exec('cmd.exe /c "cd /d "' . $panelDir . '" && "' . PHP_BINARY . '" -q bin\\daemon.php >> "' . $daemonLog . '" 2>&1"', $o6, $rc);
         return $rc;
     };
     rs_state(array('step' => 'Rebuilding the accounts, websites, PHP, DNS and mailboxes (daemon run)', 'progress_pct' => 50));
     rs_say('daemon run');
     if ($daemon() !== 0) {
-        $problems[] = 'the daemon run reported problems (see the log)';
+        $problems[] = 'the daemon run reported problems (see logs\\panel\\panel-restore-daemon.log)';
     }
 
     // 7. every account's websites, then the mailboxes' mail

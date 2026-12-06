@@ -1088,7 +1088,7 @@ DNS, FTP, mailboxes and cron on Windows (2026-11-25, tested in the Windows insta
   part with Lescript and sys_winvhosts::AcmeDir as the check folder; saving an address asks for a daemon run at once.
   The daemon part reads the sites file with its \r\n line ends.
 - Restore on Windows (2026-11-26): Backup Config's Restore tab, run by bin/sentora-offsite-restore.php (SYSTEM, started by
-  backup_admin's daemon hook from the same request file as Linux; log logs\panel\panel-restore.log). --list reads every
+  backup_admin's daemon hook from the same request file as Linux; log logs\panel\panel-restore.log; the daemon run a full restore starts writes logs\panel\panel-restore-daemon.log, as cmd lets only one redirect write a file). --list reads every
   server's nights in the off-server folder (manifest.json) into restore-catalog.json (format 2, 'windows' => true; an
   account's databases = the night's dumps named <user>_*). --account restores one account: its databases from the night
   (the ones it has in the panel now; DROP DATABASE first, then the dump) and its websites from the folder's one up-to-date
