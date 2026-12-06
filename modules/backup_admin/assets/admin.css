@@ -27,7 +27,7 @@
 .bk-snap-head p { margin: 0; color: var(--bk-muted); font-size: 13px; }
 .bk-accounts { max-height: 280px; overflow-y: auto; border: 1px solid var(--bk-line); border-radius: 6px; }
 .bk-accounts .bk-table th { position: sticky; top: 0; background: var(--bk-card); }
-.bk-restore-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 14px; margin-top: 14px; }
+.bk-restore-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(340px, 100%), 1fr)); gap: 14px; margin-top: 14px; }
 .bk-restore { display: flex; flex-direction: column; gap: 10px; border: 1px solid var(--bk-line); border-radius: 6px; padding: 14px; background: var(--bk-bg); margin: 0; }
 .bk-restore h4 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 15px; font-weight: 700; }
 .bk-restore h4 .bk-ico { color: var(--bk-accent); }
