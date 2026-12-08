@@ -442,6 +442,13 @@ the node (https://<node>/, `sentora-elk-node kibana-from` limits who reaches it)
   the pipeline. Not built (asked): Exchange Online's audit (inbox rules, forwarding, mailbox permissions) needs the
   Office 365 Management Activity API, a reader of its own; AD lockouts (4740) are collected by the node's Windows setup
   already (the setup's list); lockouts are always recorded on the PDC emulator, so winlogbeat must run there (or on every DC).
+- **FortiGate: blocked at the door** (2026-12-08, the owner's request after closing his FortiGates' admin pages to the
+  internet): Kibana board sentora-blocked (build.py, after UNIQ: it uses tile and the colours). The FortiGate's local-in
+  denies (fortigate.subtype local, event.action deny; the FortiGate needs `config log setting` / `set local-in-deny-unicast
+  enable`): blocked in the last 24 hours by port (big numbers, the 6 busiest), failed admin logins in the last 24 hours,
+  blocked over time by port (5 + Other), the world map, by country, by address (with the ports tried), by device and port,
+  and denies next to failed admin logins over time (the drop shows). Opens on 7 days. No alert. No company's ports or device
+  names in it: a device is picked by clicking it. Elk node test: a local-in deny line read with its port and address.
 - **Website speed** (2026-11-20, the owner's list 5; core apache_admin hook + Log Forwarder 209): while the hidden setting
   apache_timing_log is 'true' (Log Forwarder sets it while paired with "Websites" ticked, and sets apache_changed), the
   core writes `GlobalLog "<log_dir>/domains/_timing/sites-access.log" "%{%Y-%m-%dT%H:%M:%S}t%{%z}t %v %>s %D %B %m \"%U\""`
