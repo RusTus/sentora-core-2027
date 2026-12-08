@@ -418,6 +418,30 @@ the node (https://<node>/, `sentora-elk-node kibana-from` limits who reaches it)
   kinds left at "Notice and mail", not muted; one mail for new ones, again after a day. The node's words are cleaned: no
   [ ], no http(s)://, no markup, cut to size; ids/boards by pattern. Node not updated: the page says to run
   sentora-elk-node update. Group token now "v3" (a saved choice without it gets Alerts too).
+- **Security alerts** (2026-12-08, the owner's list for his company, sent from his FortiGate session; Log Forwarder 219):
+  in the same service (sentora-elk-alerts.py), each over the last 24 hours (one alert per person/thing, kept a day).
+  VPN (vpn_checks; logs-fortigate-*, event.category vpn, event.action tunnel-up, user.name, source.ip = remip with its
+  GeoIP country; site-to-site tunnels and vpn_skip addresses left out; failures alone never alert, names are sprayed all
+  day): vpn-abroad (a login from outside `countries`), vpn-country (a country the person did not use in vpn_new_days 30,
+  history before today), vpn-ip (a new address, not in the vpn_new_ip_skip countries), vpn-dormant (no login in
+  vpn_dormant_days 90, or the first ever; only once the node holds 7 days of VPN logins: keep the logs 90 days with
+  `sentora-elk-node retention 90` for the 90 days to mean anything), vpn-guessed (>= vpn_guess_fails 5 failures for that
+  name in the hour before, 5-minute buckets), vpn-night (`off_hours` FROM TO TZ COUNTRY...). FortiGate: fgt-config
+  (fgt.subtype system, fgt.action Edit/Add/Delete: who, cfgpath, msg), fgt-admin (an admin login that worked; outage
+  from outside `home_nets`). AD: ad-account-created, ad-account-enabled, ad-reset (password-reset of an `ad_accounts`
+  name), ad-admin now also for `ad_groups`; ad-guess leaves out computer accounts ($, windows.system_account) and
+  `ad_skip` wildcards (device accounts). Veeam: a job that ended Warning or with no result (warning), veeam-malware
+  (outage), repo-gone (listed earlier today, not in the last 3 hours). Microsoft 365: office-abroad (a sign-in that
+  worked from outside `countries`), office-risk (Entra's risk >= office_risk, 2 = medium; high is an outage). The
+  company's lists are in /etc/sentora-elk-alerts/watch.json (never in the code), set as root with
+  `sentora-elk-node alerts set NAME VALUE...` (checked: two-letter countries, addresses, a real time zone), shown with
+  `sentora-elk-node alerts settings`; limits the same way (alerts set ad_fail_user 50). Notifications: as every alert,
+  the panel's one notice and mail to its administrators. Kinds listed in Log Forwarder 219's Alerts card (older
+  panels still show and mail them: an unknown kind counts as "notice and mail"). Tested on a local Elasticsearch 9.2
+  with the node's templates (21 alerts made, 12 look-alikes not) and in the Elk node test with FortiGate lines through
+  the pipeline. Not built (asked): Exchange Online's audit (inbox rules, forwarding, mailbox permissions) needs the
+  Office 365 Management Activity API, a reader of its own; AD lockouts (4740) are collected by the node's Windows setup
+  already (the setup's list); lockouts are always recorded on the PDC emulator, so winlogbeat must run there (or on every DC).
 - **Website speed** (2026-11-20, the owner's list 5; core apache_admin hook + Log Forwarder 209): while the hidden setting
   apache_timing_log is 'true' (Log Forwarder sets it while paired with "Websites" ticked, and sets apache_changed), the
   core writes `GlobalLog "<log_dir>/domains/_timing/sites-access.log" "%{%Y-%m-%dT%H:%M:%S}t%{%z}t %v %>s %D %B %m \"%U\""`
