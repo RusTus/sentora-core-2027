@@ -464,6 +464,10 @@ the node (https://<node>/, `sentora-elk-node kibana-from` limits who reaches it)
   The .p12 is written with `-keypbe PBE-SHA1-3DES -certpbe PBE-SHA1-3DES -macalg sha1` (2026-12-09): FortiOS 7.4.3 refused
   OpenSSL 3's default (AES-256, PBKDF2, SHA-256 MAC) with "Parse PKCS12 certificate file error". The default provider
   makes it (no -legacy needed); the test checks the form. It only carries the key, under a random password.
+  The update that brought this (2026-12-09) printed "ERROR: Bad source address" at "Other sources": the installer's
+  sources step (sources.sh refresh) ran before the new node command was written, so the old one's firewall read the
+  four-line FortiGate file as one address (the firewall step later made the rules right). The installer now runs that
+  step with SENTORA_NO_FW=1 (its own firewall step makes the rules), and its "On:" list names each source once.
 - **FortiGate: blocked at the door** (2026-12-08, the owner's request after closing his FortiGates' admin pages to the
   internet): Kibana board sentora-blocked (build.py, after UNIQ: it uses tile and the colours). The FortiGate's local-in
   denies (fortigate.subtype local, event.action deny; the FortiGate needs `config log setting` / `set local-in-deny-unicast
