@@ -442,6 +442,19 @@ the node (https://<node>/, `sentora-elk-node kibana-from` limits who reaches it)
   the pipeline. Not built (asked): Exchange Online's audit (inbox rules, forwarding, mailbox permissions) needs the
   Office 365 Management Activity API, a reader of its own; AD lockouts (4740) are collected by the node's Windows setup
   already (the setup's list); lockouts are always recorded on the PDC emulator, so winlogbeat must run there (or on every DC).
+  Fixed 2026-12-09 (the owner's FortiGate session): "Admin login disabled" (logid 0100032021, status=failed,
+  reason=exceed_limit, no user, ui = a bare address) was counted as an admin login that worked, because the pipeline read
+  success from logdesc without "fail". fortigate.conf now takes fgt status first (success only when it says success, or
+  with no status and no "fail"/"disabled"), and marks a lockout event.action admin-lockout; fgt-admin also leaves out
+  fgt.status failed, logid 0100032021, reason exceed_limit and a login without a user (old records already stored as
+  success). `veeam_skip` (wildcards): machines left out of backup-stale (retired VMs still in a job; the company names them).
+- **Several FortiGates** (2026-12-09): `sentora-elk-node fortigate ADDRESS` adds one (run once for each FortiGate; the
+  addresses are one to a line in /etc/sentora-elk/sources/fortigate, an older one-address file reads the same);
+  `fortigate off ADDRESS` drops one, `fortigate off` all. They share the one certificate (sentora-fortigate, the same
+  .p12); rsyslog's 6516 ruleset takes the list, the firewall opens 6516 to each, `sentora-elk-node sources` shows each
+  with its last record (observer.ip). The steps it prints now include `set source-ip` (a FortiGate sending through an
+  IPsec tunnel otherwise sends from an address the node does not know). Elk node test: a second address added and
+  dropped, the first still heard.
 - **FortiGate: blocked at the door** (2026-12-08, the owner's request after closing his FortiGates' admin pages to the
   internet): Kibana board sentora-blocked (build.py, after UNIQ: it uses tile and the colours). The FortiGate's local-in
   denies (fortigate.subtype local, event.action deny; the FortiGate needs `config log setting` / `set local-in-deny-unicast
