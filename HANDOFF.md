@@ -448,6 +448,12 @@ the node (https://<node>/, `sentora-elk-node kibana-from` limits who reaches it)
   with no status and no "fail"/"disabled"), and marks a lockout event.action admin-lockout; fgt-admin also leaves out
   fgt.status failed, logid 0100032021, reason exceed_limit and a login without a user (old records already stored as
   success). `veeam_skip` (wildcards): machines left out of backup-stale (retired VMs still in a job; the company names them).
+  Veeam malware (2026-12-09, the owner's FortiGate session): veeam.conf called every line with "malware" in it a finding, so
+  42200 "Malware detection session has been started" alerted. Now by Veeam's event ids: 41600 malware-detected (the only
+  finding), 41610 malware-resolved, 42200 malware-scan-started, 42210 malware-scan-finished (its Result is not a job's),
+  42280/42290 malware-settings; with no listed id, only words saying something was found/detected count. veeam-malware also
+  leaves out those ids and "detection session" (the records stored before). The owner keeps company skip lists off the
+  node where the fix belongs at the source (he declined a vSphere host skip and his veeam_skip names, 2026-12-09).
 - **Several FortiGates** (2026-12-09): `sentora-elk-node fortigate ADDRESS` adds one (run once for each FortiGate; the
   addresses are one to a line in /etc/sentora-elk/sources/fortigate, an older one-address file reads the same);
   `fortigate off ADDRESS` drops one, `fortigate off` all. They share the one certificate (sentora-fortigate, the same
