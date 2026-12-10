@@ -612,6 +612,15 @@ the node (https://<node>/, `sentora-elk-node kibana-from` limits who reaches it)
     In use at the owner's (2026-12-05): Main 172.16.0.111 and East 172.16.32.111 (East over the site-to-site VPN, seen
     by its own address), ArubaOS 8.12, both over TLS (the logging form has only TLS on/off: no client certificate, so
     6519 stays server-only TLS, limited by address), Aruba default format, per-server level informational.
+    Switch groups (2026-12-10, the owner's Aruba session: 27 HP 2920s, a ProCurve 2610, two Arista cores):
+    `sentora-elk-node switches add GROUP ADDRESS...` (addresses, ranges 172.16.0.132-135, networks up to 256; kept in
+    sources/aruba as "ADDRESS udp GROUP"), `switches remove GROUP [ADDRESS...]`, `switches` (each group, each switch's
+    name, OS and last record). Plain UDP from those addresses only, on 514 (a 2610 and WB.16 2920 send only there;
+    left out when another rsyslog file has 514) and 6519; the firewall opens both per address. aruba.conf reads Arista
+    EOS (`host Agent: [seq: ]%FAC-n-MNEMONIC: text`, the mnemonic kept in the message; os EOS, vendor Arista; Ethernet
+    ports; "changed state to down/up", SPANTREE, "Configured from ... by USER") and ProCurve lines without the 5-digit
+    number. Kept on the node, not the panel (the owner asked for a panel section): the panel only reads the node
+    (alerts on 6515), and letting it change the node's firewall and listeners would be a write path into the node.
   - 4K TV (owner, 2026-11-21): the walls are at most 48 rows (fits a 4K screen at 150%); detailed boards may scroll.
   - Alerts added: a Veeam job's last run failed; >= 5 failed FortiGate admin logins or >= 20 failed VPN logins in 15 min.
   - `sentora-elk-node update` fetches the newest installer from master2027 first (bash -n and its "Checking" step must
