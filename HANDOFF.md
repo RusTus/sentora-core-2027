@@ -653,6 +653,15 @@ the node (https://<node>/, `sentora-elk-node kibana-from` limits who reaches it)
   - `sentora-elk-node update` fetches the newest installer from master2027 first (bash -n and its "Checking" step must
     be there) into /usr/local/lib/sentora-elk/installer, then runs it (before 2026-11-21 it ran the install-time copy:
     the owner's update showed 11 steps and 6 dashboards; nodes from before then need the one-line fetch once).
+  - Read-only access for investigations (2026-12-11, the owner's auditing session): `sentora-elk-node apikey create readonly
+    [DAYS]|list|revoke ID`: an Elasticsearch API key (made by elastic, role descriptor: indices logs-* read +
+    view_index_metadata, no cluster privileges; expires, default 90 days; metadata sentora=readonly, revoke takes only
+    those). Elasticsearch stays on 127.0.0.1, so the key is used on the node (CA copied to /usr/local/share/sentora-elk).
+    `sentora-elk-node elkread add-key 'KEY'|remove-key NAME|off|list`: user elkread (password locked, key with
+    restrict,pty), groups adm + systemd-journal, ACL rX on /var/log (+ default ACL on its folders) except the install log,
+    /etc/sudoers.d/sentora-elkread: exactly `sentora-elk-node status|sources|switches|sflow` (no arguments beyond those).
+    Found then: the installer's last screen wrote Kibana's first password into /var/log/sentora2027-elk-node.log (600,
+    root): now on the screen only, and the update deletes that line from older logs. Packages sudo and acl added.
   - Viewer logins (owner, 2026-11-23: a kiosk; zadmin is not a Kibana login): `sentora-elk-node viewer add|password|remove|list
     NAME` (tool's `viewer` case). Each call PUTs the Kibana role sentora_viewer (/api/security/role: base read in every
     space, ES read + view_index_metadata on the same indices as sentora_admin); users are ES native users with exactly
