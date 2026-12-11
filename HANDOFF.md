@@ -621,6 +621,16 @@ the node (https://<node>/, `sentora-elk-node kibana-from` limits who reaches it)
     ports; "changed state to down/up", SPANTREE, "Configured from ... by USER") and ProCurve lines without the 5-digit
     number. Kept on the node, not the panel (the owner asked for a panel section): the panel only reads the node
     (alerts on 6515), and letting it change the node's firewall and listeners would be a write path into the node.
+    sFlow (2026-12-11, the owner's request: the Arista 7050TX core 172.16.0.146, then .145): `sentora-elk-node sflow on
+    ADDRESS...` (kept in sources/sflow, copied to /etc/sentora-elk-sflow/agents), `sflow off [ADDRESS]`, `sflow keep DAYS`
+    (ILM sentora-sflow, default 14), `sflow cap GB` (default 20; the hourly sentora-elk-sflow-trim timer deletes the
+    oldest .ds-logs-sflow-* index while the total is over it), `sflow` (status: each switch's last sample, stored, refused).
+    Filebeat's netflow input reads NetFlow/IPFIX only, not sFlow, so the node has a small stdlib collector
+    (sources/sentora-elk-sflow.py, user sentora-elk-sflow, hardened unit): UDP 6343 from listed agents only (firewall per
+    address too), sFlow v5 flow samples (raw header: Ethernet, VLAN, IPv4/IPv6, TCP/UDP ports; extended switch VLAN),
+    summed per minute per src/dst/service port, bytes and packets scaled by the sampling rate (estimates), sent to
+    Logstash 127.0.0.1:5521 (company/sflow.conf: whitelisted fields, geoip) into logs-sflow-*. Flows dashboard: a 5th
+    chart "Network (sFlow)" (source.ip, destination.ip, network.service by bytes). Test: tests/elk/sflowsend.py.
   - 4K TV (owner, 2026-11-21): the walls are at most 48 rows (fits a 4K screen at 150%); detailed boards may scroll.
   - Alerts added: a Veeam job's last run failed; >= 5 failed FortiGate admin logins or >= 20 failed VPN logins in 15 min.
   - `sentora-elk-node update` fetches the newest installer from master2027 first (bash -n and its "Checking" step must
