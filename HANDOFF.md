@@ -653,6 +653,13 @@ the node (https://<node>/, `sentora-elk-node kibana-from` limits who reaches it)
   - `sentora-elk-node update` fetches the newest installer from master2027 first (bash -n and its "Checking" step must
     be there) into /usr/local/lib/sentora-elk/installer, then runs it (before 2026-11-21 it ran the install-time copy:
     the owner's update showed 11 steps and 6 dashboards; nodes from before then need the one-line fetch once).
+  - FortiGate internet lines (2026-12-11, the owner's auditing session): fortigate.conf reads any line with latency/jitter/
+    packetloss (SD-WAN "SLA information"), or a logdesc of link monitor / SD-WAN / virtual WAN (state changes), into
+    event.category wan-health and fortigate.wan.{interface, check, line ("DEVNAME interface"), latency_ms, jitter_ms,
+    loss_pct, mos, status up|down}; a down line without figures counts as 100% loss. Board sentora-wan "FortiGate:
+    internet lines" (each line now, loss/latency/jitter/MOS over time by line, lines down). Alert wan-loss: a line's
+    average loss over 15 minutes >= wan_loss_pct (5) with 3 checks or more (outage from 50%). Needs on each FortiGate:
+    the health checks' sla-pass-log-period / sla-fail-log-period, or it logs only state changes.
   - Read-only access for investigations (2026-12-11, the owner's auditing session): `sentora-elk-node apikey create readonly
     [DAYS]|list|revoke ID`: an Elasticsearch API key (made by elastic, role descriptor: indices logs-* read +
     view_index_metadata, no cluster privileges; expires, default 90 days; metadata sentora=readonly, revoke takes only
