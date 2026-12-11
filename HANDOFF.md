@@ -576,6 +576,20 @@ the node (https://<node>/, `sentora-elk-node kibana-from` limits who reaches it)
     locally with Logstash 9.5.6 + Filebeat (same protocol) and in the whole-way test (Filebeat on the runner, --network
     host = the allowed address); a cert for another address and one from another authority get nothing in. Alerts:
     ad-lockout, ad-admin (outage), ad-cleared (outage), ad-guess (>= 15 failures/15 min), ad-quiet (6 h).
+    Wider audit (2026-12-11, the owner's auditing session): also 4672 (admin rights at logon; not names ending in $ or the
+    SIDs S-1-5-18/19/20, dropped on the DC), 4688 (process-started: process.executable/name/command_line/pid, parent),
+    4697 and System 7045 (service-installed: service.name, windows.service_path/_account/_start), 4698 (task-created:
+    windows.task, task_command from TaskContent's Command + Arguments, task_user), PowerShell/Operational 4104
+    (powershell-script: powershell.file.script_block_text, wildcard, up to 32000 characters, taken out of winlog;
+    powershell.suspicious = Windows logged it as a warning, which it does even without Script Block Logging). 4624 now only
+    types 2 and 10 (7 and 11 dropped as asked). Not collected on purpose: 4634/4647, 4689, 4769. The new kinds keep only
+    the first line of Windows' explanation as message. The setup script also checks Special Logon, Process Creation,
+    Security System Extension, Other Object Access Events, the command-line policy and Script Block Logging (reports only).
+    Alerts added: ad-audit (4719, outage), ad-rdp (a type 10 logon to a DC from outside the list rdp_from, set with
+    `sentora-elk-node alerts set rdp_from ADDRESS...`; empty = off), and ad-lockout now skips an account that is switched
+    off or deleted as far as the kept events tell (its newest 4722/4725/4726, or failures "account disabled" in the hour):
+    the node can not ask the directory. The installer rolls logs-windows-default over (lazy) once for the new field types.
+    Existing DCs get it by running `sentora-elk-node windows ADDRESS` again (same certificate) and the new script on the DC.
   - vSphere (owner, 2026-11-21: "an esxi8 dashboard or vcenter"): `sentora-elk-node vsphere ADDRESS USER`: vCenter's
     certificate fetched, SHA-256 shown, "yes" needed; connects by the address if the certificate names it, else by its
     first DNS name pinned to the address in /etc/hosts (# sentora-vsphere). Metricbeat (apt, from Elastic's repo) runs
