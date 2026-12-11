@@ -590,6 +590,9 @@ the node (https://<node>/, `sentora-elk-node kibana-from` limits who reaches it)
     off or deleted as far as the kept events tell (its newest 4722/4725/4726, or failures "account disabled" in the hour):
     the node can not ask the directory. The installer rolls logs-windows-default over (lazy) once for the new field types.
     Existing DCs get it by running `sentora-elk-node windows ADDRESS` again (same certificate) and the new script on the DC.
+    4697/7045 skip Windows' per-user service copies (made by the DC itself at each logon, TEMPLATE_<hex> from a fixed list of
+    templates, run by svchost -k; HEMDC1 showed 19 a logon, 38 in an hour): all three must hold, so any other install still comes.
+    HEMDC1 measured 2026-12-11 (the owner): 408 4688, 364 4672, 6 4624, 2 4719 an hour, about 19,600 a day with those copies.
   - vSphere (owner, 2026-11-21: "an esxi8 dashboard or vcenter"): `sentora-elk-node vsphere ADDRESS USER`: vCenter's
     certificate fetched, SHA-256 shown, "yes" needed; connects by the address if the certificate names it, else by its
     first DNS name pinned to the address in /etc/hosts (# sentora-vsphere). Metricbeat (apt, from Elastic's repo) runs
