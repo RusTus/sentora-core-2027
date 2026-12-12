@@ -716,6 +716,28 @@ the node (https://<node>/, `sentora-elk-node kibana-from` limits who reaches it)
     where it is now (not on a link port), before, first seen. Alert mac-new (24 h, at most 20; watch list mac_skip: MAC
     beginnings or vlan:N). Board sentora-macs "Switch ports"; data view sentora-mactable. Test: snmpsim 1.3.0 in a
     container (tests/elk/switch.snmprec, context public, port=1161 option). Only outbound UDP 161, so no firewall change.
+  - 3CX v20 (2026-12-12, the owner's list item 6; theirs: v20 Update 10, on premise, Windows): `sentora-elk-node 3cx
+    ADDRESS` (tables | password | off). Two ways in, both from that address only:
+    1. 3CX's Integrations > Data Connectors (PostgreSQL) writes Call History (CDR) and Call Audio Metrics into the node's
+       own PostgreSQL (the system's package, installed on `3cx`; postgresql-setup --initdb on RPM): database threecx owned
+       by role threecx (password 28 characters, shown once; `3cx password` makes a new one). pg_hba gets a managed block at
+       the top: threecx only over hostssl from ADDRESS (scram-sha-256); the reader only by socket (peer) to threecx; both
+       refused everywhere else; every other network login rejected. TLS 1.2+ with web.crt+ca.crt copied to
+       DATA/sentora-tls (the 3CX server imports /root/sentora-elk-ca.crt into Trusted Root and ticks certificate
+       validation). Role sentora-elk-reader has pg_read_all_data. `off` removes the block, sets threecx NOLOGIN, stops
+       PostgreSQL (the data stays); `on` again unlocks it with the same password. "Delete transferred data" in 3CX must
+       stay unticked (the connector is a copy; 3CX's own database stays its home).
+    2. Remote Syslog (TLS, 6521; rsyslog anon TLS with web.crt, ruleset sentora_threecx, -> 127.0.0.1:5521) ->
+       company/threecx.conf: RFC 5424 and 3164, threecx.sd (flattened), threecx.kind audit/alert/system, threecx.about
+       trunk/extension, user.name on audit lines -> logs-3cx-default (dataset 3cx.syslog).
+    The reader (threecx() in sentora-elk-reader.py) copies every table but 3CX's staging ones (temptable) into
+    logs-3cx-default: dataset 3cx.<table>, columns under threecx.db.<table>.* (threecx-template.json: numbers double, ids
+    and strings keyword), time from the table's end/start/... column, 31 days back at first, at most 20,000 rows a table a
+    run, doc id = hash of the row; it looks 2 hours back each run and 8 days once a day, since 3CX sends in batches.
+    3CX's real table and column names are not known yet (the owner's test MySQL connector made only an empty staging
+    table): phase 2, once `3cx tables` shows them on the owner's node, is a board of poor and dropped calls by extension
+    and site, and alerts. Also waiting on the owner: the XAPI Role choices, for a read-only API reader of SIP
+    registrations. Test: CI's block plays the 3CX server (postgres:17-alpine client, verify-full with the node CA).
   - Viewer logins (owner, 2026-11-23: a kiosk; zadmin is not a Kibana login): `sentora-elk-node viewer add|password|remove|list
     NAME` (tool's `viewer` case). Each call PUTs the Kibana role sentora_viewer (/api/security/role: base read in every
     space, ES read + view_index_metadata on the same indices as sentora_admin); users are ES native users with exactly
