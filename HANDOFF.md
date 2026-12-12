@@ -669,6 +669,25 @@ the node (https://<node>/, `sentora-elk-node kibana-from` limits who reaches it)
     /etc/sudoers.d/sentora-elkread: exactly `sentora-elk-node status|sources|switches|sflow` (no arguments beyond those).
     Found then: the installer's last screen wrote Kibana's first password into /var/log/sentora2027-elk-node.log (600,
     root): now on the screen only, and the update deletes that line from older logs. Packages sudo and acl added.
+  - Web filter (2026-12-12, the owner's auditing session; the filter is Cairnstone Web Filter, its own repository, changed only
+    by its own session): `sentora-elk-node webfilter ADDRESS [CSR-FILE]` reads the filter's certificate request (stdin or a
+    file; EC P-256/P-384 or RSA >= 2048, self-signature checked), signs it with its own authority (sources/webfilter-ca,
+    P-384) as CN=sentora-wf-ADDRESS whatever the request asked, clientAuth, 825 days, and prints it with the node CA (the
+    filter pins that). Logstash tcp 6520 (company/webfilter.conf): mutual TLS, Kibana's certificate (web.crt: the filter
+    checks the address), json_lines into [@metadata][in]; the gate needs CN = sentora-wf-<sending address> and that address
+    in the list (metadata [@metadata][input][tcp][tls][client][subject] and [..][source][ip], checked with Logstash 9.2);
+    only named top-level fields are copied (data_stream etc. dropped), outputs with data_stream_auto_routing false.
+    Kinds (webfilter.kind, from event.dataset cynthology_webfilter.<kind>): dns flows ids admin guard service nic av
+    device stats (else other). Streams: lookups let through -> logs-webfilter.dns-default (ILM sentora-webdns, 14 days);
+    flows -> logs-webfilter.flows-default (sentora-webflows, 7 days); the rest, blocked and newly registered lookups too ->
+    logs-webfilter-default (sentora-logs). Lookups get webfilter.dns.base (registered domain; co.uk-style kept),
+    .random (longest sub-label >= 16 with entropy >= 3.6, or >= 24 hex-like with digits), .newly (category newly /
+    new domain / nrd). Board sentora-webfilter "Web filter". Alerts (LIMITS wf_*): relay switches > 2 an hour; a
+    service crash or "Too many open files"; open files >= 90% of the limit; Suricata severity 1 with a home_nets
+    address either side; a device with >= 25 random names under one domain in an hour (tunnel); >= 5 newly registered
+    domains an hour; the filter quiet 30 minutes. Test: tests/elk/wfsend.py (66 events). The filter's side (CSR
+    button, client certificate, the new kinds) was asked of its session through the owner; until it is released, the
+    filter's current export (no client certificate) can not connect.
   - Viewer logins (owner, 2026-11-23: a kiosk; zadmin is not a Kibana login): `sentora-elk-node viewer add|password|remove|list
     NAME` (tool's `viewer` case). Each call PUTs the Kibana role sentora_viewer (/api/security/role: base read in every
     space, ES read + view_index_metadata on the same indices as sentora_admin); users are ES native users with exactly
