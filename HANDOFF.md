@@ -669,6 +669,19 @@ the node (https://<node>/, `sentora-elk-node kibana-from` limits who reaches it)
     /etc/sudoers.d/sentora-elkread: exactly `sentora-elk-node status|sources|switches|sflow` (no arguments beyond those).
     Found then: the installer's last screen wrote Kibana's first password into /var/log/sentora2027-elk-node.log (600,
     root): now on the screen only, and the update deletes that line from older logs. Packages sudo and acl added.
+  - Windows member servers (2026-12-12, the owner's auditing session: HEMEXCH19, HEMREMOTE1/2, the file servers, SQL
+    172.16.0.5): `sentora-elk-node windows-server ADDRESS` (off [ADDRESS]); list sources/winserver, certificate
+    sentora-srv-ADDRESS from the same Windows authority, /root/sentora-srv-ADDRESS.ps1 from winsetup.py ... server. Same
+    port 6518 and pipeline (windows.conf gate: dc or srv by CN prefix, SENTORA_SRV_LIST); servers go to
+    logs-winserver-default (template made from windows-template.json), so the AD boards and alerts (ad-rdp: remote
+    desktop to HEMREMOTE is normal) stay the DCs'. An address can not be both (windows-server refuses a DC's).
+    Collected: Security 4624 types 2/3/10 (not ANONYMOUS LOGON, not $ accounts), 4625, 4688, 4697; System 7031/7034
+    (service-crashed, service.name, windows.times), 7011 (service-timeout), 7045, 41 (unexpected-restart, windows.bugcheck
+    from BugcheckCode), 6008 (unexpected-shutdown), 1001 from WER-SystemErrorReporting only (blue-screen, stop code);
+    Application 1000/1002 from Application Error/Hang only (program-crashed/-hung: windows.app, app_version, module,
+    exception; named fields or param1.. both read); PowerShell 4104. Type 3 is every file-share access: the file servers
+    will send the most (the owner was told). Board sentora-winservers "Windows servers"; alerts srv-restart (41/6008/1001
+    in 24 h) and srv-service (a crash in the last hour). Test: tests/elk/srvevents.py (14 events).
   - Web filter (2026-12-12, the owner's auditing session; the filter is Cairnstone Web Filter, its own repository, changed only
     by its own session): `sentora-elk-node webfilter ADDRESS [CSR-FILE]` reads the filter's certificate request (stdin or a
     file; EC P-256/P-384 or RSA >= 2048, self-signature checked), signs it with its own authority (sources/webfilter-ca,
