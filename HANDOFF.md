@@ -701,6 +701,21 @@ the node (https://<node>/, `sentora-elk-node kibana-from` limits who reaches it)
     domains an hour; the filter quiet 30 minutes. Test: tests/elk/wfsend.py (66 events). The filter's side (CSR
     button, client certificate, the new kinds) was asked of its session through the owner; until it is released, the
     filter's current export (no client certificate) can not connect.
+  - Switch MAC tables (2026-12-12, the owner's list item 5): `sentora-elk-node mac-tables on USER [auth=SHA|SHA-256|...]
+    [priv=AES|AES-256] [context=NAME] SWITCH...` (add|remove SWITCH..., off; no argument: the user, each switch, a fresh
+    read). SNMPv3 authPriv only (MD5 and DES refused); the two passphrases come from the keyboard or two stdin lines,
+    stored in /etc/sentora-elk-reader/snmp.json (640 root:sentora-elk-reader); the reader writes net-snmp's snmp.conf
+    (600, its state dir) for each read and deletes it after. Installs snmp (deb) or net-snmp-utils (rpm) when switched on.
+    The reader (mactable() in sentora-elk-reader.py, under a lock) walks each switch every 15 minutes: sysName,
+    dot1dBasePort, ifName/ifAlias, Q-BRIDGE fdb (else BRIDGE-MIB, no VLAN), the VLAN id per FDB, ipNetToMedia (ARP)
+    -> logs-mactable-default (mactable-template.json): source.mac (AA-BB-..), source.ip, observer.name/ip,
+    observer.ingress.interface.{id,name,alias}, observer.ingress.vlan.id, mac.oui/port_macs/uplink (more than 8 on the
+    port)/new/moved_from; event.action mac-new, mac-moved or mac-seen. A record is written only when a device first shows
+    on a port, moves, or every 6 hours while it stays; the first read of a switch learns, nothing is "new". Known MACs
+    kept up to 200,000 in /var/lib/sentora-elk-reader/mactable.json (deleted by `on`). `sentora-elk-node mac MAC|IP`:
+    where it is now (not on a link port), before, first seen. Alert mac-new (24 h, at most 20; watch list mac_skip: MAC
+    beginnings or vlan:N). Board sentora-macs "Switch ports"; data view sentora-mactable. Test: snmpsim 1.3.0 in a
+    container (tests/elk/switch.snmprec, context public, port=1161 option). Only outbound UDP 161, so no firewall change.
   - Viewer logins (owner, 2026-11-23: a kiosk; zadmin is not a Kibana login): `sentora-elk-node viewer add|password|remove|list
     NAME` (tool's `viewer` case). Each call PUTs the Kibana role sentora_viewer (/api/security/role: base read in every
     space, ES read + view_index_metadata on the same indices as sentora_admin); users are ES native users with exactly
