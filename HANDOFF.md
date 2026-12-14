@@ -731,7 +731,7 @@ the node (https://<node>/, `sentora-elk-node kibana-from` limits who reaches it)
     observer.name (the DC's short name, lower case), observer.ip; tag forwarded when the client is a DC on the node (the
     windows list), the DC itself or loopback; dns_unparsed keeps the line. -> logs-dnsquery-default (dnsquery-template.json,
     mapping not dynamic; ILM sentora-dnsquery, 14 days). Data view sentora-dnsquery "DNS questions (domain controllers)";
-    sources line dc-dns. Start: HEMDC1 only; the owner checks dns.question.name:*gstatic.com shows PCs before HEMDC2/3.
+    sources line dc-dns. In use on HEMDC1, HEMDC2 and HEMDC3 (owner, 2026-12-14: *gstatic.com shows PCs from each; Filebeat 9.6.0).
     Not done yet: the web filter's alerts naming the PC from these (its session's side, or the node's alerts, once asked).
   - 3CX v20 (2026-12-12, the owner's list item 6; theirs: v20 Update 10, on premise, Windows): `sentora-elk-node 3cx
     ADDRESS` (tables | password | off). Two ways in, both from that address only:
