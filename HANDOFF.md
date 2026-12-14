@@ -733,7 +733,18 @@ the node (https://<node>/, `sentora-elk-node kibana-from` limits who reaches it)
     mapping not dynamic; ILM sentora-dnsquery, 14 days). Data view sentora-dnsquery "DNS questions (domain controllers)";
     sources line dc-dns. In use on HEMDC1 172.16.0.10, HEMDC2 172.16.32.10 (East) and HEMDC3 172.16.16.10 (Sales) (owner,
     2026-12-14: *gstatic.com shows PCs from each; Filebeat 9.6.0).
-    Not done yet: the web filter's alerts naming the PC from these (its session's side, or the node's alerts, once asked).
+    The web filter reads them itself (2026-12-14, its session's request): `sentora-elk-node dnsquery-api ADDRESS [DAYS]`
+    (| off). Elasticsearch stays on 127.0.0.1:9200 (opening it was not done: less secure); instead a door,
+    sentora-elk-dnsapi (sources/sentora-elk-dnsapi.py, its own user, hardened unit, standard library), on TCP 6522: TLS
+    with the node's web.crt (its addresses, the node's CA, /root/sentora-elk-ca.crt; the filter keeps TLS checking on),
+    only from the allowed address (firewall rule and its own check; 127.0.0.1 too, for the command's own check), only
+    GET/POST of /logs-dnsquery-.../_search or _count, body <= 64 KB, Authorization: ApiKey only (no password can be
+    tried through it); it passes the key on to Elasticsearch. The key (named sentora-dnsquery-read-*, metadata
+    sentora=dnsquery) reads logs-dnsquery-* only, no cluster rights, DAYS (365 if not given); printed once on the node's
+    terminal (never put in a chat); running it again makes a new one and takes the old one back; off takes it back and
+    shuts the door. sources line dnsq-api (address, key until). Tested: search/count through the door; other indices,
+    other paths, delete_by_query, DELETE, a password, a second index, another address, plain http, TLS 1.1 refused.
+    Not done yet: the web filter's side (it pastes the key, URL https://NODE:6522 and the CA into its settings).
   - 3CX v20 (2026-12-12, the owner's list item 6; theirs: v20 Update 10, on premise, Windows): `sentora-elk-node 3cx
     ADDRESS` (tables | password | off). Two ways in, both from that address only:
     1. 3CX's Integrations > Data Connectors (PostgreSQL) writes Call History (CDR) and Call Audio Metrics into the node's
