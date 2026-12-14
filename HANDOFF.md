@@ -716,6 +716,23 @@ the node (https://<node>/, `sentora-elk-node kibana-from` limits who reaches it)
     where it is now (not on a link port), before, first seen. Alert mac-new (24 h, at most 20; watch list mac_skip: MAC
     beginnings or vlan:N). Board sentora-macs "Switch ports"; data view sentora-mactable. Test: snmpsim 1.3.0 in a
     container (tests/elk/switch.snmprec, context public, port=1161 option). Only outbound UDP 161, so no firewall change.
+  - The DCs' DNS questions (owner, 2026-12-14: "which PC looked up X", for alerts that only say "via HEMDC1"):
+    `sentora-elk-node windows-dns DC-ADDRESS [LOG]` (off [ADDRESS]); the DC must already be on (`windows`). Makes
+    /root/sentora-dcdns-ADDRESS.ps1 (winsetup.py ... dns LOG): Filebeat (C:\filebeat, -Folder) with the DC's own
+    certificate (sentora-dc-ADDRESS) to 6518, a filestream input on the DNS server's debug log (default
+    C:\DNSLogs\dns.log; the owner's: incoming queries only, about 170 MB a day, starts again at 500 MB), include_lines
+    `PACKET +hex +(UDP|TCP) +Rcv `, fields.sentora=dnslog, add_locale. The log starting again: Filebeat 9's fingerprint
+    identity (first 1 KB, which holds the header's creation time) sees a new file and reads it from the start; nothing
+    twice (tested). The first start sends what the file holds. windows.conf: the gate gives role "dns" only to a DC in
+    SENTORA_DNS_LIST ($SRC/windows-dns); ruby windows_dns splits the line (date in the DC's local time, zone from
+    Filebeat's event.timezone; M/d/yyyy h:mm:ss a and 24-hour forms) into source.ip, network.transport (udp/tcp, ECS
+    lower case), dns.id/type (query, or answer for "R Q")/op_code/header_flags/response_code, dns.question.type (A, AAAA,
+    65...), dns.question.name ((5)fonts(7)gstatic(3)com(0) -> fonts.gstatic.com), dns.question.registered_domain,
+    observer.name (the DC's short name, lower case), observer.ip; tag forwarded when the client is a DC on the node (the
+    windows list), the DC itself or loopback; dns_unparsed keeps the line. -> logs-dnsquery-default (dnsquery-template.json,
+    mapping not dynamic; ILM sentora-dnsquery, 14 days). Data view sentora-dnsquery "DNS questions (domain controllers)";
+    sources line dc-dns. Start: HEMDC1 only; the owner checks dns.question.name:*gstatic.com shows PCs before HEMDC2/3.
+    Not done yet: the web filter's alerts naming the PC from these (its session's side, or the node's alerts, once asked).
   - 3CX v20 (2026-12-12, the owner's list item 6; theirs: v20 Update 10, on premise, Windows): `sentora-elk-node 3cx
     ADDRESS` (tables | password | off). Two ways in, both from that address only:
     1. 3CX's Integrations > Data Connectors (PostgreSQL) writes Call History (CDR) and Call Audio Metrics into the node's
